@@ -109,3 +109,31 @@ no en caras de StyleGAN, así que la comparación es orientativa.
 puede borrar buena parte de la huella de la GAN antes de la compresión JPEG. Si es así, la pérdida
 de señal viene de dos lados: achicado y JPEG. Para probarlo haría falta conseguir imágenes en
 resolución original o generar imágenes propias sin achicar.
+
+## 2026-12-04 · Corrida 2 (parcial): CNN con todo el train y regularización
+
+Configuración: `python3 entrenar.py --max-por-clase 0 --dropout 0.5 --weight-decay 1e-4 --salida resultados/cnn_full`
+(50.000 imágenes por clase en train, 2.000 por clase en validación). ~70 s por época en la H100.
+
+| Época | train loss | train acc | val loss | val acc |
+|---|---|---|---|---|
+| 1 | 0,627 | 0,633 | 0,528 | 0,734 |
+| 3 | 0,412 | 0,811 | 0,403 | 0,816 |
+| 5 | 0,323 | 0,861 | 0,350 | 0,848 |
+| 7 | 0,255 | 0,894 | **0,329** | 0,865 |
+| 9 | 0,187 | 0,925 | 0,364 | **0,866** |
+
+(Datos hasta la época 9; la corrida sigue.)
+
+**Lectura:** 5 veces más datos más regularización suben la validación de ~77% a ~86,5%. La mejora
+más grande parece venir de los datos (la corrida 1 no tenía regularización, así que no podemos
+separar los dos efectos todavía). El overfitting vuelve a aparecer desde la época 7: la pérdida de
+validación sube mientras la de train sigue bajando, aunque más despacio que en la corrida 1.
+
+**Criterio de selección del modelo (aclaración):** `mejor.pt` se guarda cuando mejora la
+**accuracy** de validación, y el corte temprano mira la **pérdida** de validación (para con 10 épocas
+sin mejorar). Por eso la época 9 figura como "mejor" (accuracy 0,8658 > 0,8648) aunque su pérdida
+subió. Lo dejamos así a propósito: la accuracy es la métrica que reportamos, y la pérdida es más
+sensible para detectar que el modelo empieza a memorizar. Contra: un modelo elegido por accuracy
+puede estar más sobreconfiado (probabilidades cerca de 0 o 1 cuando se equivoca), lo que importa si
+después elegimos un umbral para controlar los falsos positivos.
