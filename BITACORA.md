@@ -258,3 +258,32 @@ estar inflado por el mismo efecto. Es una hipótesis nuestra: no tenemos su data
 **A confirmar:** en qué carpeta quedó el modelo de la corrida 4. Si se entrenó con
 `--salida resultados/cnn_stargan`, pisó el modelo de la corrida 3 (los números de la corrida 3 ya
 están anotados arriba, pero para regenerar sus figuras habría que reentrenarla).
+
+## 2026-12-04 · Corridas 3 y 4 definitivas (reemplazan los números de arriba)
+
+Se reentrenaron las dos variantes en carpetas separadas (así ninguna pisa a la otra) y con corte
+temprano de 5 épocas:
+
+    python3 entrenar.py --datos datos/stargan     --max-por-clase 0 --max-val-por-clase 0 --paciencia 5 --salida resultados/cnn_stargan_png
+    python3 entrenar.py --datos datos/stargan_jpg --max-por-clase 0 --max-val-por-clase 0 --paciencia 5 --salida resultados/cnn_stargan_jpg
+    python3 evaluar.py --modelo resultados/cnn_stargan_png/mejor.pt --datos datos/stargan
+    python3 evaluar.py --modelo resultados/cnn_stargan_jpg/mejor.pt --datos datos/stargan_jpg
+
+(`cnn_stargan_png` es la variante "reales JPEG, falsas PNG", la que suponemos igual al paper.)
+
+Test (501 reales, 4.509 falsas), umbral 0,5:
+
+| Métrica | Reales JPEG, falsas PNG | Las dos en JPEG 95 | Paper |
+|---|---|---|---|
+| Accuracy | 96,93% | 94,09% | 99,37% |
+| AUC | 0,971 | 0,867 | no reporta |
+| Falsas detectadas | 99,31% | 99,11% | no reporta |
+| Reales marcadas como IA | 24,55% | **51,10%** | no reporta |
+| Accuracy balanceada | 87,4% | 74,0% | no reporta |
+
+- La variante JPEG+PNG da exactamente lo mismo que con 50 épocas: misma semilla y el mejor modelo de
+  validación (época 12) cae antes del corte, así que el corte temprano no cambia nada.
+- La variante JPEG queda un poco peor que la corrida 4 anterior (AUC 0,867 contra 0,886). Las dos
+  corridas JPEG coinciden en 51,1% de reales marcadas como IA (256 de 501).
+- La conclusión de la corrida 4 se mantiene: con el mismo formato en las dos clases, el detector marca
+  como IA la mitad de las caras reales. Buena parte del desempeño con JPEG+PNG venía del atajo de formato.
