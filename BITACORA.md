@@ -232,3 +232,29 @@ reales JPEG y falsas PNG. Falta la evaluación en test (AUC y reales marcadas co
 margen sobre esa base, el modelo pasa de ~6,9 puntos a ~3 puntos, y el error se duplica (de ~3% a ~7%).
 Es decir, una parte importante de lo que el modelo "detectaba" en la corrida 3 parece haber sido la
 diferencia de formato y no la huella de StarGAN. Hay que confirmarlo con las métricas de test.
+
+## 2026-12-04 · Corrida 4: resultado en test (StarGAN, las dos clases en JPEG 95)
+
+    python3 evaluar.py --modelo <modelo de la corrida 4>/mejor.pt --datos datos/stargan_jpg
+
+Test (501 reales, 4.509 falsas), umbral 0,5, comparado con la corrida 3:
+
+| Métrica | Corrida 3: reales JPEG, falsas PNG | Corrida 4: las dos en JPEG 95 | Paper |
+|---|---|---|---|
+| Accuracy | 96,9% | 94,75% | 99,37% |
+| AUC | 0,971 | 0,886 | no reporta |
+| Falsas detectadas | 99,3% | 99,84% | no reporta |
+| Reales marcadas como IA | 24,5% | **51,1%** | no reporta |
+| Accuracy balanceada | 87,4% | 74,4% | no reporta |
+
+**Conclusión:** cuando las dos clases tienen el mismo formato, el modelo marca como IA **la mitad de
+las caras reales**, y el AUC cae de 0,97 a 0,89. La accuracy baja solo 2 puntos porque el 90% de las
+imágenes son falsas y las sigue detectando casi todas: es el ejemplo perfecto de por qué la accuracy
+sola engaña con clases desbalanceadas. Buena parte del desempeño de la corrida 3 venía del atajo de
+formato (JPEG contra PNG) y no de la huella de StarGAN. Como el paper solo reporta accuracy sobre un
+dataset con este mismo desbalance y probablemente la misma diferencia de formato, su 99,37% podría
+estar inflado por el mismo efecto. Es una hipótesis nuestra: no tenemos su dataset para comprobarlo.
+
+**A confirmar:** en qué carpeta quedó el modelo de la corrida 4. Si se entrenó con
+`--salida resultados/cnn_stargan`, pisó el modelo de la corrida 3 (los números de la corrida 3 ya
+están anotados arriba, pero para regenerar sus figuras habría que reentrenarla).
