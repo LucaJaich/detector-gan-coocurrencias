@@ -137,3 +137,81 @@ subió. Lo dejamos así a propósito: la accuracy es la métrica que reportamos,
 sensible para detectar que el modelo empieza a memorizar. Contra: un modelo elegido por accuracy
 puede estar más sobreconfiado (probabilidades cerca de 0 o 1 cuando se equivoca), lo que importa si
 después elegimos un umbral para controlar los falsos positivos.
+
+## 2026-12-04 · Réplica del paper con StarGAN: armado del dataset
+
+Para validar la implementación con el mismo tipo de datos del paper:
+
+- `descargar_stargan.py` baja de Dropbox las caras de CelebA (versión de los autores de StarGAN,
+  1,4 GB, 202.599 caras) y el generador de StarGAN preentrenado (`200000-G.ckpt`, 197 MB).
+- `gandetect/stargan_generator.py`: la red generadora de StarGAN, escrita a partir de la descripción
+  del paper de StarGAN, para cargar esos pesos públicos. Usar el generador preentrenado es lo mismo
+  que hicieron Nataraj et al.; no entrenamos ninguna GAN.
+  Detalle: InstanceNorm en modo "train" (normaliza con las estadísticas de cada imagen), como el
+  código de prueba de StarGAN. Verificado a ojo con `python3 -m gandetect.stargan_generator`:
+  la grilla de 3 caras x 9 cambios sale bien, con artefactos tipo tablero de ajedrez visibles en el
+  pelo rubio (la huella que busca la co-ocurrencia).
+- `preparar_stargan.py`:
+  - **Reales:** las 1.999 caras de test de StarGAN (mezcla con semilla 1234, como su código). El número
+    coincide con las 1.999 reales del paper. Recorte central 178x178 y achicado a 128x128.
+  - **Falsas:** 9 por cara = 17.991. 5 cambios simples (pelo negro, rubio, castaño, género, edad) y 4
+    combinaciones elegidas por nosotros, porque el paper no dice cuáles: género+edad, pelo negro+género,
+    pelo rubio+edad, pelo castaño+género+edad.
+  - **Split por cara 50/25/25** (semilla 0): train 999 reales / 8.991 falsas, validación 499 / 4.491,
+    test 501 / 4.509. Una cara y sus 9 falsas siempre en el mismo split.
+  - **Formato:** reales en JPEG 95, falsas en PNG (suponemos que así era el dataset del paper).
+
+**Sobre el desbalance en el paper:** el paper no lo corrige ni lo tiene en cuenta en las métricas.
+Solo reporta accuracy (sin AUC, precisión, recall ni errores sobre reales). Lo menciona una sola
+vez, como posible causa del 93,42% al entrenar en StarGAN y probar en CycleGAN.
+
+## 2026-12-04 · Corrida 3: réplica en StarGAN
+
+Configuración, lo más parecida al paper (50 épocas, batch 40, lr 1e-4, sin regularización, todas
+las imágenes, sin corte temprano):
+
+    python3 entrenar.py --datos datos/stargan --max-por-clase 0 --max-val-por-clase 0 --paciencia 0 --salida resultados/cnn_stargan
+    python3 evaluar.py --modelo resultados/cnn_stargan/mejor.pt --datos datos/stargan
+
+~8 s por época en la H100. Train 9.990 imágenes, validación 4.990.
+
+| Época | train loss | train acc | val loss | val acc |
+|---|---|---|---|---|
+| 1 | 0,305 | 0,906 | 0,355 | 0,893 |
+| 4 | 0,164 | 0,951 | 0,168 | 0,952 |
+| 8 | 0,068 | 0,978 | 0,138 | 0,964 |
+| 11 | 0,021 | 0,994 | **0,120** | 0,961 |
+| 12 | 0,016 | 0,995 | 0,139 | **0,969** |
+| 17 | 0,000 | 1,000 | 0,258 | 0,968 |
+| 20 | 0,000 | 1,000 | 0,316 | 0,966 |
+
+(El log que tenemos llega a la época 20 de 50. `mejor.pt` es la época 12, la de mejor accuracy de validación.)
+
+**Test (501 reales, 4.509 falsas), umbral 0,5:**
+
+| Métrica | Nosotros | Paper |
+|---|---|---|
+| Accuracy | 96,9% | 99,37% |
+| AUC | 0,971 | no reporta |
+| Falsas detectadas | 99,3% | no reporta |
+| Reales marcadas como IA | **24,5%** (~123 de 501) | no reporta |
+| Accuracy balanceada (promedio de las dos clases) | 87,4% | no reporta |
+
+**Lectura:**
+- La accuracy (96,9%) queda 2,5 puntos debajo del paper, pero con 90% de falsas la base de "decir
+  siempre falsa" ya es 90%, así que la accuracy sola es engañosa.
+- El modelo detecta casi todas las falsas, pero marca como IA **una de cada cuatro caras reales**. Para el
+  diario, que pregunta justamente cuánto se equivoca con fotos reales, eso es un problema serio. El paper
+  no permite saber si a ellos les pasaba lo mismo, porque solo reporta accuracy.
+- El AUC de 0,971 sugiere que el modelo ordena bien (las falsas suelen tener más probabilidad que las
+  reales), y que parte del problema es el umbral de 0,5 con clases desbalanceadas. Un umbral más alto
+  bajaría las reales marcadas a cambio de detectar menos falsas.
+- Overfitting claro: train llega a 100% en la época 17 y la pérdida de validación tiene su mínimo en la
+  época 11 (0,120) y después crece, aunque la accuracy de validación se mantiene en ~96-97%.
+- Aun con reales en JPEG y falsas en PNG (el posible atajo de formato), el modelo no llega al 99%.
+  Esto se contrasta en el paso siguiente.
+
+**Próximos pasos:**
+- Paso 5: repetir con las dos clases en el mismo formato (`preparar_stargan.py --formato-real png`).
+- Elegir el umbral en validación para fijar la tasa de reales marcadas como IA (por ejemplo, 5%).
+- Balancear el train con más caras reales de CelebA (hay 200 mil) o con pesos por clase.
