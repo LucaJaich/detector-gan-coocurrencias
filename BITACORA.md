@@ -215,3 +215,20 @@ las imágenes, sin corte temprano):
 - Paso 5: repetir con las dos clases en el mismo formato (`preparar_stargan.py --formato-real png`).
 - Elegir el umbral en validación para fijar la tasa de reales marcadas como IA (por ejemplo, 5%).
 - Balancear el train con más caras reales de CelebA (hay 200 mil) o con pesos por clase.
+
+## 2026-12-04 · Corrida 4 (parcial): StarGAN con las dos clases en JPEG 95
+
+Objetivo: sacar el posible atajo de formato. Las reales de CelebA ya vienen en JPEG desde el origen
+(guardarlas en PNG no borra esos rastros), y las falsas de StarGAN nunca pasaron por JPEG. Guardando
+las dos clases en JPEG 95, las dos tienen la misma compresión encima.
+
+    python3 preparar_stargan.py --formato-falsa jpg --salida datos/stargan_jpg
+    python3 entrenar.py --datos datos/stargan_jpg --max-por-clase 0 --max-val-por-clase 0 --paciencia 0 --salida resultados/cnn_stargan_jpg
+
+Resultado parcial (según Luca): la accuracy de validación se estanca en ~93%, contra ~96,9% con
+reales JPEG y falsas PNG. Falta la evaluación en test (AUC y reales marcadas como IA).
+
+**Lectura preliminar:** con 90% de falsas, la base de "decir siempre falsa" es 90%. Medido como
+margen sobre esa base, el modelo pasa de ~6,9 puntos a ~3 puntos, y el error se duplica (de ~3% a ~7%).
+Es decir, una parte importante de lo que el modelo "detectaba" en la corrida 3 parece haber sido la
+diferencia de formato y no la huella de StarGAN. Hay que confirmarlo con las métricas de test.
