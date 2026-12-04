@@ -86,3 +86,26 @@ vuelve cada vez más confiado en predicciones que fallan. Lejos del 99% del pape
 - Probar `--norm log`.
 - Revisar con qué calidad JPEG viene cada clase: `python diagnostico_jpeg.py`.
 - Probar con imágenes sin comprimir (PNG) para separar el efecto de la compresión.
+
+## 2026-12-04 · Diagnóstico de compresión del dataset de Kaggle
+
+`python3 diagnostico_jpeg.py` (300 imágenes por clase del train):
+
+| Clase | Formato | Calidad JPEG estimada | Tamaño |
+|---|---|---|---|
+| real | JPEG (300/300) | 95 (300/300) | 256x256 |
+| generada | JPEG (300/300) | 95 (300/300) | 256x256 |
+
+**Lectura:** las dos clases están guardadas igual (JPEG calidad 95, 256x256). No hay un atajo
+por diferencia de formato o de compresión: el detector tiene que encontrar la huella del generador.
+
+**Comparación con el paper (Tabla 3, calidad 95):** entrenando sin compresión y probando con JPEG
+daba 74,5%; entrenando con JPEG daba 93,8%. Nosotros entrenamos y probamos con JPEG 95 y
+quedamos en ~77%, más cerca del primer caso que del segundo. Ojo: el paper mide en CycleGAN,
+no en caras de StyleGAN, así que la comparación es orientativa.
+
+**Hipótesis nueva (a verificar):** en este dataset tanto las caras reales (FFHQ) como las generadas
+(StyleGAN) se habrían reducido de 1024x1024 a 256x256. Ese remuestreo promedia píxeles vecinos y
+puede borrar buena parte de la huella de la GAN antes de la compresión JPEG. Si es así, la pérdida
+de señal viene de dos lados: achicado y JPEG. Para probarlo haría falta conseguir imágenes en
+resolución original o generar imágenes propias sin achicar.
