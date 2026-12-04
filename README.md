@@ -13,7 +13,7 @@ También hay una variante liviana con SVM que corre en CPU.
 Requiere Python 3.10 o más nuevo.
 
 ```bash
-git clone <url-del-repo> detector_gan
+git clone https://github.com/LucaJaich/detector-gan-coocurrencias.git detector_gan
 cd detector_gan
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
