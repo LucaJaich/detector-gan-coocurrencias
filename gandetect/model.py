@@ -48,10 +48,15 @@ class CooccurrenceCNN(nn.Module):
 
 
 def pick_device(name: str = "auto") -> torch.device:
+    """Elige el dispositivo. Para CUDA devuelve siempre un índice explícito (cuda:0),
+    porque algunas funciones de torch.cuda no aceptan "cuda" a secas."""
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else name
     if name != "auto":
-        return torch.device(name)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
+        device = torch.device(name)
+        if device.type == "cuda" and device.index is None:
+            device = torch.device("cuda", torch.cuda.current_device())
+        return device
     if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
