@@ -1,0 +1,403 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{mathptmx}
+\usepackage{courier}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+% Marcador para cosas pendientes (se ve en rojo en el PDF)
+\newcommand{\pendiente}[1]{\textcolor{red}{[PENDIENTE: #1]}}
+
+\title{¿Real o generada? Detección de imágenes de GAN con matrices de co-ocurrencia\\[0.3em]
+\large Trabajo Práctico Final · Reconocimiento de Elementos Visuales 2026}
+\author{Luca Jaichenco}
+\date{7 de diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Código:} \url{https://github.com/LucaJaich/detector-gan-coocurrencias}
+
+% ---------------------------------------------------------------------------
+\section*{Introducción}
+\addcontentsline{toc}{section}{Introducción}
+
+El cliente de este trabajo es \emph{La Lupa}, la sección de verificación de un diario. Le llegan
+por WhatsApp unas 200 fotos virales por día que supuestamente son reales, y cada vez más de ellas
+son caras y escenas generadas por inteligencia artificial que a simple vista ya no se distinguen.
+El diario nos acercó un paper de 2019, Nataraj et al.~\cite{nataraj2019}, que detecta imágenes
+generadas por redes generativas adversarias (GAN) con más de 99\% de accuracy, y nos hizo una
+pregunta general, \emph{¿se puede saber si una foto la generó una IA?}, y tres más concretas:
+\begin{itemize}
+  \item el paper es de 2019: ¿sirve con los generadores de hoy, o solo con los de su época?
+  \item las fotos llegan por WhatsApp, comprimidas y achicadas: ¿sigue funcionando?
+  \item cuando dice ``falsa'', ¿qué tan seguido se equivoca con fotos reales?
+\end{itemize}
+La última es la que más le importa: si el diario dice que una foto real es falsa, el que pierde
+credibilidad es el diario. Por eso pensamos el detector como una \emph{alerta} para un editor, que
+marca las fotos sospechosas para que una persona las revise, y no como un veredicto automático.
+
+El 99\% del paper no alcanza para responder estas preguntas. Se midió con dos generadores de 2017
+y 2018, con imágenes sin recomprimir. Además, en uno de sus dos datasets las reales vienen de
+CelebA, que se distribuye en JPEG, y las generadas se guardan sin esa compresión (en nuestra
+réplica, en PNG);
+otros trabajos mostraron que los detectores aprenden a explotar ese tipo de diferencia de formato
+en lugar de la huella del generador~\cite{grommelt2024}. Por eso primero explicamos qué mira el método
+(secciones~\ref{sec:coocurrencia} y~\ref{sec:paper}), después lo implementamos desde cero y lo
+probamos con datos que el paper no usó (sección~\ref{sec:implementacion}), y recién ahí
+respondemos las tres preguntas del diario con experimentos propios
+(secciones~\ref{sec:actuales} a~\ref{sec:fp}). Cerramos con qué haríamos para detectar mejor
+(sección~\ref{sec:mejoras}) y con la respuesta a la pregunta general.
+
+% ---------------------------------------------------------------------------
+\section{Qué es una matriz de co-ocurrencia}\label{sec:coocurrencia}
+
+Una matriz de co-ocurrencia (en inglés \emph{gray-level co-occurrence matrix}, GLCM) cuenta cuántas
+veces aparece cada par de valores entre un píxel y un vecino ubicado a un desplazamiento fijo. Para
+un canal $I$ de una imagen con valores enteros entre 0 y 255 y un desplazamiento $(\Delta y,
+\Delta x)$, la matriz es
+\[
+  C(i,j) \;=\; \#\bigl\{(y,x) \;:\; I(y,x)=i \;\text{ y }\; I(y+\Delta y,\, x+\Delta x)=j\bigr\},
+  \qquad i,j\in\{0,\dots,255\}.
+\]
+Es decir, $C$ es un histograma de \emph{pares} de valores, de $256\times256$ casillas, sin
+importar dónde están esos pares en la imagen. Si se la divide por la cantidad total de pares, cada
+casilla es la probabilidad de encontrar el valor $i$ con el valor $j$ a su lado. Por ejemplo, con
+cuatro niveles de gris y el vecino de la derecha, $(\Delta y,\Delta x)=(0,1)$:
+\[
+  I=\begin{pmatrix} 0&0&1&1\\ 0&0&1&1\\ 0&2&2&2 \end{pmatrix}
+  \quad\Longrightarrow\quad
+  C=\begin{pmatrix} 2&2&1&0\\ 0&2&0&0\\ 0&0&2&0\\ 0&0&0&0 \end{pmatrix},
+\]
+donde, por ejemplo, $C(0,1)=2$ porque hay dos lugares donde un 0 tiene un 1 a la derecha.
+
+La GLCM fue propuesta por Haralick et al.~\cite{haralick1973} para describir texturas: en lugar
+de usar la matriz entera, se resumía en unos pocos números (contraste, energía, homogeneidad,
+entropía, etc.) que alimentaban un clasificador. Nataraj et al.\ usan la matriz completa, sin
+resumirla, y la tratan como una imagen de entrada para una red convolucional.
+
+\paragraph{Qué se ve en una matriz de co-ocurrencia.} En una foto natural, dos píxeles vecinos
+casi siempre tienen valores parecidos, así que casi toda la masa de $C$ cae cerca de la diagonal
+$i=j$. Cuánto se abre esa banda alrededor de la diagonal, y con qué forma, depende de la textura,
+del ruido del sensor y de todo el procesamiento que sufrió la imagen: la interpolación de colores
+de la cámara, la compresión, un cambio de tamaño. Lo importante para este trabajo es que esas
+operaciones dejan marcas en la relación entre píxeles vecinos, y la co-ocurrencia las registra
+aunque sean invisibles a simple vista. Esta idea viene del esteganálisis, el área que busca
+mensajes ocultos en imágenes: esconder datos en los bits menos significativos altera muy poco cada
+píxel, pero cambia de manera detectable la estadística de pares de vecinos, y por eso las
+co-ocurrencias se usaron durante años para detectarlo~\cite{sullivan2006,pevny2010}. Como la
+matriz descarta la posición de los píxeles, depende poco del contenido de la imagen (que haya una
+cara o un paisaje) y mucho de cómo se formaron sus píxeles.
+
+En la sección~\ref{sec:implementacion} mostramos las matrices promedio de caras reales y
+generadas y su diferencia (figura~\ref{fig:matrices}).
+
+% ---------------------------------------------------------------------------
+\section{Las GAN y el paper}\label{sec:paper}
+
+\paragraph{Qué es una GAN.} Una red generativa adversaria~\cite{goodfellow2014} entrena dos redes
+a la vez. El \emph{generador} recibe ruido aleatorio y produce una imagen; el
+\emph{discriminador} recibe imágenes reales y generadas y aprende a distinguirlas. El generador se
+entrena para engañar al discriminador, así que cada uno mejora empujado por el otro hasta que las
+imágenes generadas son difíciles de separar de las reales. Para producir una imagen grande, el
+generador parte de un mapa de características chico (por ejemplo $4\times4$) y lo agranda varias
+veces con capas de \emph{upsampling} (convoluciones transpuestas, o repetir píxeles y después
+convolucionar) hasta llegar a la resolución final.
+
+\paragraph{Cómo evolucionaron los generadores.} Entre 2014 y 2019 las GAN pasaron de imágenes
+borrosas de $32\times32$ a caras de $1024\times1024$ indistinguibles de fotos, como las de
+StyleGAN~\cite{karras2019}, que son las que usamos en este trabajo. En paralelo aparecieron las GAN
+que transforman una imagen en otra: CycleGAN~\cite{zhu2017} (caballo a cebra, verano a invierno,
+foto a pintura) y StarGAN~\cite{choi2018} (cambiar el pelo, el género o la edad de una cara), que
+son las que evalúa el paper. Desde 2020 dominan otras familias: los modelos de
+difusión~\cite{ho2020}, que generan una imagen quitándole ruido de a poco, y en particular la
+difusión latente~\cite{rombach2022} (Stable Diffusion), que hace ese proceso en un espacio
+comprimido y usa un decodificador para volver a píxeles. Los generadores comerciales actuales
+(Midjourney, FLUX, GPT-Image, Gemini) son de estas familias o mezclas con modelos autorregresivos,
+y en su mayoría no publican su arquitectura. Todos se usan para edición de fotos, diseño,
+publicidad y arte, pero también para fabricar fotos falsas de personas y hechos, que es el
+problema del cliente.
+
+\paragraph{Por qué se pueden detectar.} El upsampling calcula cada píxel de salida a partir de
+los mismos pocos valores de entrada y con los mismos pesos, repetidos en toda la imagen. Eso deja
+patrones periódicos en la relación entre píxeles vecinos (el clásico artefacto de
+``tablero de ajedrez''~\cite{odena2016}) y réplicas en el espectro de frecuencias que no aparecen
+en fotos de cámara~\cite{zhang2019,durall2020}. Una foto real también tiene su propia estructura
+entre vecinos, que viene del ruido del sensor y de la interpolación de colores de la cámara, pero
+es distinta. Como la matriz de co-ocurrencia es justamente la estadística de pares de vecinos, las
+dos clases deberían verse distintas en ella, aunque las imágenes se vean iguales a simple vista.
+
+\paragraph{Qué hace el paper.} Nataraj et al.~\cite{nataraj2019} calculan, para cada canal R, G
+y B, la matriz de co-ocurrencia de $256\times256$ sobre los píxeles de la imagen, sin filtrarla
+antes (a diferencia del esteganálisis clásico, que la calcula sobre residuos de filtros pasa
+altos), y apilan las tres en un tensor de $3\times256\times256$. Ese tensor entra a una CNN chica:
+tres bloques de [convolución $3\times3$ + ReLU, convolución $5\times5$, max pooling], con 32, 64
+y 128 filtros, seguidos de dos capas densas de 256 unidades y una salida sigmoide que da la
+probabilidad de que la imagen sea generada. En vez de elegir a mano qué rasgos de la matriz
+mirar, como en el enfoque de Haralick, la red aprende qué zonas de la matriz separan las clases.
+Entrenan 50 épocas con lotes de 40 imágenes, con 50\% de los datos para entrenamiento, 25\% para
+validación y 25\% para prueba.
+
+Con eso obtienen 99{,}71\% de accuracy en CycleGAN (36.302 imágenes, mitad generadas) y
+99{,}37\% en StarGAN (19.990 imágenes, 9 de cada 10 generadas). Entrenando en un dataset y
+probando en el otro logran 99{,}49\% (CycleGAN a StarGAN) y 93{,}42\% (al revés), y en
+CycleGAN superan en promedio a los mejores métodos de esteganálisis y redes profundas de la
+época (97{,}84\% contra 94--95\%). El punto débil aparece en su propia tabla de compresión: si
+entrenan con imágenes originales y prueban con JPEG, la accuracy cae a 74{,}5\%, 69{,}5\% y
+64{,}5\% con calidad 95, 85 y 75. Entrenando con imágenes ya comprimidas recuperan 93{,}8\%,
+91{,}6\% y 87{,}3\%. Esto es lo esperable: JPEG y el cambio de tamaño reescriben justamente la
+relación entre píxeles vecinos que mide la co-ocurrencia, y es lo que vamos a medir en la
+sección~\ref{sec:whatsapp}.
+
+% ---------------------------------------------------------------------------
+\section{Implementación y replicación}\label{sec:implementacion}
+
+\paragraph{Qué programamos.} Implementamos el método desde cero, a partir de la descripción del
+paper y sin usar el código de los autores, como un proyecto de Python con scripts (no un
+notebook) que se instala siguiendo el README del repositorio. La matriz de co-ocurrencia la
+calculamos nosotros con NumPy, sin librerías de textura: para cada canal codificamos cada par de
+vecinos $(i,j)$ como un único índice $256\,i+j$ y contamos con \texttt{bincount}. La CNN y el
+entrenamiento están en PyTorch; de scikit-learn usamos la SVM y las métricas, y de Pillow la
+lectura de imágenes y la recompresión JPEG y el achicado con los que simulamos WhatsApp. Hay un
+script por tarea: descargar los datos, entrenar la CNN, entrenar la SVM, evaluar (opcionalmente
+recomprimiendo y achicando las imágenes de prueba) y predecir sobre una foto suelta. Todas las
+tablas y figuras de este informe salen de esos scripts.
+
+\paragraph{Decisiones que el paper no especifica.} El paper describe el método en pocas líneas,
+así que varias decisiones las tomamos nosotros (cuadro~\ref{tab:decisiones}). Las registramos con
+su motivo en una bitácora dentro del repositorio.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.67\linewidth}@{}}
+\toprule
+Aspecto & Qué hicimos y por qué \\
+\midrule
+Vecino & El de la derecha, a distancia 1. El paper no dice cuál usa. \\
+Normalización & Cuentas divididas por la cantidad de pares y multiplicadas por $256^2$, para
+  que el valor medio de una casilla sea 1 y no dependa del tamaño de la imagen. \\
+Tamaño de la imagen & No se redimensiona antes de calcular la matriz, porque eso borraría la
+  huella que se busca. La matriz es siempre de $256\times256$. \\
+Arquitectura & La del paper, con ReLU también después de cada convolución $5\times5$ y de cada
+  capa densa, y convoluciones sin \emph{padding}. Queda con unos 22 millones de parámetros, casi
+  todos en la primera capa densa ($128\cdot26\cdot26 \to 256$). \\
+Optimización & Adam con tasa de aprendizaje $10^{-4}$ (el paper dice ``una variante de SGD
+  adaptativo''), pérdida de entropía cruzada binaria, lotes de 40 y precisión mixta. \\
+Recursos & Entrenamos en un servidor con una GPU H100 compartida, así que limitamos la memoria
+  del proceso a 8\,GB. Las matrices se calculan al vuelo en varios procesos, sin guardarlas. \\
+Selección del modelo & Guardamos el modelo con mejor accuracy de validación (la métrica que
+  reportamos) y cortamos el entrenamiento si la pérdida de validación no mejora en 10 épocas,
+  porque es la primera que muestra que el modelo empieza a memorizar. \\
+Regularización & El paper no la usa. Agregamos \emph{dropout} de 0{,}5 en las capas densas y
+  \emph{weight decay} de $10^{-4}$ después de ver sobreajuste en la primera corrida. \\
+Línea de base & Una SVM con kernel RBF sobre las matrices agrupadas a $32\times32$ por canal
+  (3.072 valores, en escala logarítmica), calibrada para dar probabilidades. Corre en CPU en
+  minutos y sirve para ver cuánto aporta la CNN. \\
+\bottomrule
+\end{tabular}
+\caption{Decisiones de implementación que no fija el paper.}
+\label{tab:decisiones}
+\end{table}
+
+\paragraph{Datos.} Usamos \emph{140k Real and Fake Faces}: 70.000 caras reales de FFHQ y 70.000
+caras generadas con StyleGAN, todas de $256\times256$ y ya divididas en entrenamiento (100.000),
+validación (20.000) y prueba (20.000). Antes de entrenar revisamos el formato de las dos clases,
+para descartar el sesgo de formato mencionado en la introducción: en una muestra de 300 imágenes
+por clase, todas eran JPEG con calidad estimada 95. Es decir, el detector no puede separar las
+clases por cómo están guardadas; tiene que encontrar la huella del generador, y además ya parte de
+imágenes comprimidas, que es el caso en que el paper reporta peor rendimiento.
+
+\begin{figure}[h]
+  \centering
+  \fbox{\parbox[c][4cm][c]{0.9\linewidth}{\centering\pendiente{figura: matriz de co-ocurrencia
+  promedio de caras reales, de caras generadas y mapa de calor de la diferencia (escala log),
+  sin y con compresión}}}
+  \caption{Matrices de co-ocurrencia promedio (canal \pendiente{R/G/B}, vecino horizontal) en
+  \emph{140k Real and Fake Faces}.}
+  \label{fig:matrices}
+\end{figure}
+
+\paragraph{Resultados en 140k Faces.} La primera corrida usó 10.000 imágenes por clase y ninguna
+regularización. Mostró un sobreajuste claro: la accuracy de entrenamiento llegó a 99\% mientras la
+de validación se estancó en 77{,}2\%, y la pérdida de validación tuvo su mínimo en la época 7 y
+después subió sin parar. La segunda corrida usó todo el conjunto de entrenamiento (50.000
+imágenes por clase) con \emph{dropout} y \emph{weight decay}, y llegó a 86{,}6\% de accuracy de
+validación en la época 9. El sobreajuste reaparece desde la época 7, aunque más lento. Como
+cambiamos datos y regularización a la vez, no podemos separar cuánto aporta cada uno.
+\pendiente{resultados finales de la corrida 2 en el conjunto de prueba (accuracy, AUC, tasa de
+falsos positivos), curvas de entrenamiento y resultado de la SVM}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & Imágenes de train & Acc.\ validación & Acc.\ prueba \\
+\midrule
+CNN, corrida 1 (sin regularización) & 20.000 & 77{,}2\% & -- \\
+CNN, corrida 2 (con regularización) & 100.000 & 86{,}6\%\,\pendiente{final} & \pendiente{} \\
+SVM (línea de base) & \pendiente{} & -- & \pendiente{} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados en \emph{140k Real and Fake Faces}.}
+\label{tab:resultados140k}
+\end{table}
+
+Estamos lejos del 99\% del paper. Lo más parecido en el paper es su tabla de compresión: con
+imágenes JPEG de calidad 95 obtienen entre 74{,}5\% (entrenando sin compresión) y 93{,}8\%
+(entrenando con imágenes comprimidas), aunque con otro tipo de imágenes. Tenemos dos hipótesis
+que no son excluyentes. La primera es la compresión: todo el dataset ya viene en JPEG, que borra
+parte de la huella. La segunda es el tamaño: las caras de FFHQ y de StyleGAN son originalmente de
+$1024\times1024$, así que es probable que las de este dataset se hayan achicado a $256\times256$,
+y ese remuestreo promedia píxeles vecinos y puede borrar la huella antes de la compresión.
+
+\paragraph{Replicación con los datos del paper.} Para separar un error de implementación de un
+efecto de los datos, repetimos el experimento del paper en StarGAN. Armamos el dataset como ellos:
+las 1.999 caras de prueba de CelebA que usa StarGAN, recortadas a $128\times128$, y 17.991
+generadas a partir de ellas con el generador preentrenado oficial de StarGAN (CelebA,
+$128\times128$, 5 atributos). Cada cara real da 9 versiones: pelo negro, rubio y castaño, cambio de
+género, cambio de edad, y cuatro combinaciones (género y edad; pelo negro y género; pelo rubio y
+edad; pelo castaño, género y edad). Como cada
+cara real da lugar a varias generadas, repartimos 50/25/25 \emph{por cara}, para que una misma
+persona no aparezca en entrenamiento y en prueba. Las reales quedan en JPEG de calidad 95 y las
+generadas en PNG. Entrenamos hasta 50 épocas con lotes de 40, como el paper, con corte temprano si la
+pérdida de validación no mejora en 5 épocas, y nos quedamos con el mejor modelo en validación.
+Entrenamos igual las dos variantes de formato que comparamos más abajo. En la primera, la accuracy de entrenamiento llegó a 100\%, así
+que también hay sobreajuste. La figura~\ref{fig:stargan} muestra ejemplos:
+la identidad se mantiene y los atributos cambian como se espera, y en el pelo rubio el patrón de
+tablero de ajedrez del upsampling (sección~\ref{sec:paper}) se ve a simple vista.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figs/stargan_grilla.png}
+  \caption{Réplica con StarGAN. En cada fila, la cara real de CelebA (izquierda) y sus 9
+  versiones generadas. En el pelo rubio (columnas 3 y 9) se ve el artefacto de tablero de
+  ajedrez del upsampling. Generada con \texttt{python3 -m gandetect.stargan\_generator}
+  (\texttt{resultados/stargan\_ejemplos.png}).}
+  \label{fig:stargan}
+\end{figure}
+
+En el conjunto de prueba (501 reales y 4.509 generadas) obtenemos 96{,}9\% de accuracy, contra
+99{,}37\% del paper, con AUC de 0{,}971. A primera vista, la implementación queda cerca del
+número publicado. Pero la accuracy esconde algo importante: como 9 de cada 10 imágenes son
+generadas, un clasificador que diga siempre ``generada'' ya acierta 90\%. Mirando cada clase por
+separado, el modelo detecta 99{,}3\% de las generadas pero marca como generadas 24{,}5\% de las
+reales (123 de 501), y la accuracy balanceada (el promedio de los aciertos en cada clase) es
+87{,}4\%. El paper solo reporta accuracy, así que no sabemos si su modelo tiene el mismo
+problema.
+
+\paragraph{¿Detecta StarGAN o detecta el formato?} En este dataset las reales están en JPEG y las
+generadas en PNG, así que el modelo podría estar aprendiendo a reconocer la compresión en lugar
+de la huella de StarGAN~\cite{grommelt2024}. Para medirlo repetimos el experimento con las
+generadas también guardadas en JPEG de calidad 95, de modo que las dos clases tengan el mismo
+formato (cuadro~\ref{tab:stargan}).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Formato (reales / generadas) & Accuracy & AUC & Generadas detectadas & Reales marcadas & Acc.\ balanceada \\
+\midrule
+JPEG 95 / PNG    & 96{,}9\%  & 0{,}971 & 99{,}3\%  & 24{,}5\% & 87{,}4\% \\
+JPEG 95 / JPEG 95 & 94{,}1\% & 0{,}867 & 99{,}1\% & 51{,}1\% & 74{,}0\% \\
+\midrule
+Paper (formato no informado) & 99{,}37\% & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Réplica en StarGAN (prueba: 501 reales y 4.509 generadas). ``Reales marcadas'' es la
+tasa de fotos reales clasificadas como generadas.}
+\label{tab:stargan}
+\end{table}
+
+Con el mismo formato en las dos clases, la accuracy baja menos de tres puntos, pero solo porque casi
+todo el conjunto de prueba son generadas. Lo que cambia es la clase real: el modelo pasa a marcar
+como generadas la mitad de las fotos reales (51{,}1\%), la AUC cae de 0{,}971 a 0{,}867 y la
+accuracy balanceada de 87{,}4\% a 74{,}0\%. Es decir, buena parte de lo que separaba las clases
+era la diferencia de formato y no la huella del generador. Esto sugiere que el 99{,}37\% del paper
+también podría estar inflado por el mismo atajo, pero es una hipótesis nuestra: no tenemos su
+dataset ni sabemos en qué formato guardaron las imágenes. Para el diario, que recibe todas las
+fotos ya comprimidas por WhatsApp, el caso que importa es el segundo, y ahí el detector marcaría
+como falsa una de cada dos fotos reales; volvemos a esto en la sección~\ref{sec:fp}.
+
+\section{¿Sirve con los generadores de hoy?}\label{sec:actuales}
+\pendiente{punto 5}
+% Material movido de la versión anterior de la intro (usar acá):
+% Wang et al. [wang2020]: un clasificador entrenado con una sola GAN puede generalizar a otras GAN,
+% pero para eso son clave las aumentaciones de desenfoque y JPEG.
+% Corvi et al. [corvi2023]: los detectores entrenados con GAN caen fuerte con imágenes de difusión.
+
+\section{¿Aguanta WhatsApp?}\label{sec:whatsapp}
+\pendiente{punto 6A y curva de compresión y achicado (6B)}
+
+\section{¿Cuántas fotos reales marca como falsas?}\label{sec:fp}
+\pendiente{punto 7}
+
+\section{¿Se puede detectar mejor?}\label{sec:mejoras}
+\pendiente{punto 8}
+% Material movido de la versión anterior de la intro (usar acá):
+% Detectores con modelos fundacionales como CLIP [ojha2023] o entrenados con muchos generadores.
+% Ren et al. [ren2026]: 16 detectores abiertos sobre 291 generadores; el mejor llega a 75% de
+% accuracy promedio; Flux Dev, Firefly v4 y Midjourney v7 la bajan a 18-30%.
+
+\section{Conclusión: ¿se puede saber si una foto la generó una IA?}\label{sec:conclusion}
+\pendiente{punto 4: la respuesta al diario, con números}
+
+\section*{Uso de IA}
+\addcontentsline{toc}{section}{Uso de IA}
+\pendiente{qué herramientas usamos, para qué partes y cómo verificamos lo generado}
+
+% ---------------------------------------------------------------------------
+\begin{thebibliography}{99}
+\bibitem{nataraj2019} L.~Nataraj, T.~M.~Mohammed, S.~Chandrasekaran, A.~Flenner, J.~H.~Bappy,
+  A.~K.~Roy-Chowdhury y B.~S.~Manjunath. Detecting GAN generated fake images using co-occurrence
+  matrices. \emph{IS\&T Electronic Imaging, Media Watermarking, Security, and Forensics}, 2019.
+  arXiv:1903.06836.
+\bibitem{wang2020} S.-Y.~Wang, O.~Wang, R.~Zhang, A.~Owens y A.~A.~Efros. CNN-generated images
+  are surprisingly easy to spot\ldots\ for now. \emph{CVPR}, 2020. arXiv:1912.11035.
+\bibitem{corvi2023} R.~Corvi, D.~Cozzolino, G.~Zingarini, G.~Poggi, K.~Nagano y L.~Verdoliva.
+  On the detection of synthetic images generated by diffusion models. \emph{ICASSP}, 2023.
+  arXiv:2211.00680.
+\bibitem{ojha2023} U.~Ojha, Y.~Li y Y.~J.~Lee. Towards universal fake image detectors that
+  generalize across generative models. \emph{CVPR}, 2023. arXiv:2302.10174.
+\bibitem{ren2026} S.~Ren et al. How well are open sourced AI-generated image detection models
+  out-of-the-box: A comprehensive benchmark study. Preprint, 2026. arXiv:2602.07814.
+\bibitem{grommelt2024} P.~Grommelt, L.~Weiss, F.-J.~Pfreundt y J.~Keuper. Fake or JPEG?
+  Revealing common biases in generated image detection datasets. Preprint, 2024.
+  arXiv:2403.17608.
+\bibitem{haralick1973} R.~M.~Haralick, K.~Shanmugam e I.~Dinstein. Textural features for image
+  classification. \emph{IEEE Transactions on Systems, Man, and Cybernetics}, SMC-3(6):610--621,
+  1973.
+\bibitem{sullivan2006} K.~Sullivan, U.~Madhow, S.~Chandrasekaran y B.~S.~Manjunath. Steganalysis
+  for Markov cover data with applications to images. \emph{IEEE Transactions on Information
+  Forensics and Security}, 1(2):275--287, 2006.
+\bibitem{pevny2010} T.~Pevný, P.~Bas y J.~Fridrich. Steganalysis by subtractive pixel adjacency
+  matrix. \emph{IEEE Transactions on Information Forensics and Security}, 5(2):215--224, 2010.
+\bibitem{goodfellow2014} I.~Goodfellow, J.~Pouget-Abadie, M.~Mirza, B.~Xu, D.~Warde-Farley,
+  S.~Ozair, A.~Courville e Y.~Bengio. Generative adversarial nets. \emph{NeurIPS}, 2014.
+  arXiv:1406.2661.
+\bibitem{karras2019} T.~Karras, S.~Laine y T.~Aila. A style-based generator architecture for
+  generative adversarial networks. \emph{CVPR}, 2019. arXiv:1812.04948.
+\bibitem{zhu2017} J.-Y.~Zhu, T.~Park, P.~Isola y A.~A.~Efros. Unpaired image-to-image translation
+  using cycle-consistent adversarial networks. \emph{ICCV}, 2017. arXiv:1703.10593.
+\bibitem{choi2018} Y.~Choi, M.~Choi, M.~Kim, J.-W.~Ha, S.~Kim y J.~Choo. StarGAN: Unified
+  generative adversarial networks for multi-domain image-to-image translation. \emph{CVPR}, 2018.
+  arXiv:1711.09020.
+\bibitem{ho2020} J.~Ho, A.~Jain y P.~Abbeel. Denoising diffusion probabilistic models.
+  \emph{NeurIPS}, 2020. arXiv:2006.11239.
+\bibitem{rombach2022} R.~Rombach, A.~Blattmann, D.~Lorenz, P.~Esser y B.~Ommer. High-resolution
+  image synthesis with latent diffusion models. \emph{CVPR}, 2022. arXiv:2112.10752.
+\bibitem{odena2016} A.~Odena, V.~Dumoulin y C.~Olah. Deconvolution and checkerboard artifacts.
+  \emph{Distill}, 2016. doi:10.23915/distill.00003.
+\bibitem{zhang2019} X.~Zhang, S.~Karaman y S.-F.~Chang. Detecting and simulating artifacts in GAN
+  fake images. \emph{WIFS}, 2019. arXiv:1907.06515.
+\bibitem{durall2020} R.~Durall, M.~Keuper y J.~Keuper. Watch your up-convolution: CNN based
+  generative deep neural networks are failing to reproduce spectral distributions. \emph{CVPR},
+  2020. arXiv:2003.01826.
+\end{thebibliography}
+
+\end{document}
