@@ -31,7 +31,10 @@ def parse_args():
     p.add_argument("--max-por-clase", type=int, default=10000, help="Imágenes de train por clase (0 = todas)")
     p.add_argument("--max-val-por-clase", type=int, default=2000, help="Imágenes de validación por clase (0 = todas)")
     p.add_argument("--norm", choices=["prob", "log"], default="prob", help="Normalización de las co-ocurrencias")
-    p.add_argument("--dropout", type=float, default=0.0)
+    p.add_argument("--dropout", type=float, default=0.0, help="Dropout en las capas densas (el paper no usa)")
+    p.add_argument("--weight-decay", type=float, default=0.0, help="Regularización L2 (AdamW). El paper no usa")
+    p.add_argument("--paciencia", type=int, default=10,
+                   help="Corta si la pérdida de validación no mejora en tantas épocas (0 = nunca corta)")
     p.add_argument("--workers", type=int, default=4, help="Procesos que calculan co-ocurrencias en paralelo")
     p.add_argument("--dispositivo", default="auto", help="auto, cuda, cpu o mps")
     p.add_argument("--semilla", type=int, default=0)
@@ -88,16 +91,17 @@ def main():
     val_dl = DataLoader(CooccurrenceDataset(val_items, args.norm), shuffle=False, **loader_kw)
 
     model = CooccurrenceCNN(dropout=args.dropout).to(device)
-    # El paper usa "una variante de descenso por gradiente estocástico adaptativo": usamos Adam.
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+    # El paper usa "una variante de descenso por gradiente estocástico adaptativo": usamos Adam
+    # (AdamW, que con weight_decay=0 es igual a Adam).
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     loss_fn = nn.BCEWithLogitsLoss()
     scaler = torch.amp.GradScaler("cuda") if device.type == "cuda" else None
 
-    config = {"norm": args.norm, "offset": [0, 1], "dropout": args.dropout,
+    config = {"norm": args.norm, "offset": [0, 1], "dropout": args.dropout, "weight_decay": args.weight_decay,
               "max_por_clase": args.max_por_clase, "semilla": args.semilla, "datos": str(root)}
     (out / "config.json").write_text(json.dumps(vars(args), indent=2, ensure_ascii=False))
 
-    history, best_acc = [], -1.0
+    history, best_acc, best_loss, sin_mejora = [], -1.0, float("inf"), 0
     for epoch in range(1, args.epocas + 1):
         t0 = time.time()
         tr_loss, tr_acc = run_epoch(model, train_dl, loss_fn, device, optimizer, scaler)
@@ -109,6 +113,10 @@ def main():
             best_acc = va_acc
             save_cnn(out / "mejor.pt", model, config, epoca=epoch, val_acc=va_acc)
             mark = "  <- mejor"
+        if va_loss < best_loss:
+            best_loss, sin_mejora = va_loss, 0
+        else:
+            sin_mejora += 1
         print(f"Época {epoch:3d}/{args.epocas} | train loss {tr_loss:.4f} acc {tr_acc:.4f} | "
               f"val loss {va_loss:.4f} acc {va_acc:.4f} | {time.time() - t0:.0f}s{mark}", flush=True)
 
@@ -117,8 +125,12 @@ def main():
             w.writeheader()
             w.writerows(history)
         plot_history(history, out / "curvas.png")
+        if args.paciencia and sin_mejora >= args.paciencia:
+            print(f"Corte temprano: la pérdida de validación no mejora hace {args.paciencia} épocas "
+                  f"(mínimo {best_loss:.4f}).")
+            break
 
-    save_cnn(out / "ultimo.pt", model, config, epoca=args.epocas)
+    save_cnn(out / "ultimo.pt", model, config, epoca=epoch)
     if device.type == "cuda":
         print(f"Pico de VRAM usado: {torch.cuda.max_memory_allocated(device) / 1024**3:.2f} GB")
     print(f"Listo. Mejor accuracy de validación: {best_acc:.4f}. Modelo en {out / 'mejor.pt'}")

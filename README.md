@@ -74,6 +74,20 @@ Todos los scripts aceptan `--help`. Las tablas y figuras quedan en `resultados/`
 - `--dispositivo cuda:1`: elegir otra GPU.
 - `--workers 8`: procesos que calculan las co-ocurrencias en paralelo (el cuello de botella suele ser la CPU).
 - `--max-por-clase 0`: usar todo el train (100.000 imágenes).
+- `--paciencia 10`: corta si la pérdida de validación no mejora en 10 épocas (0 = nunca).
+- `--dropout 0.5`, `--weight-decay 1e-4`: regularización (el paper no la usa).
+
+### Diagnóstico de compresión
+
+```bash
+python diagnostico_jpeg.py --n 300
+```
+
+Estima con qué calidad JPEG vienen guardadas las imágenes reales y las generadas.
+
+## Bitácora
+
+Las decisiones, problemas y resultados de cada corrida están en [BITACORA.md](BITACORA.md).
 
 ## Estructura
 
@@ -85,7 +99,8 @@ gandetect/
   transforms.py     recompresión JPEG y achicado
   detector.py       carga de modelos y predicción sobre una imagen
   metrics.py        métricas y figuras
-descargar_datos.py  entrenar.py  entrenar_svm.py  evaluar.py  predecir.py  prueba_rapida.py
+descargar_datos.py  entrenar.py  entrenar_svm.py  evaluar.py  predecir.py
+prueba_rapida.py  diagnostico_jpeg.py  BITACORA.md
 ```
 
 ## Decisiones que el paper no especifica

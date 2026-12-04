@@ -1,0 +1,88 @@
+# Bitácora del TP
+
+Registro de decisiones, problemas y resultados, para escribir el informe después.
+Cada entrada lleva fecha. Los números salen de corridas reales del código de este repo.
+
+---
+
+## 2026-12-04 · Datos del paper (para comparar)
+
+Nataraj et al. (2019) evalúan en dos datasets:
+
+- **CycleGAN**: 36.302 imágenes (18.151 generadas y 18.151 reales), en 10 categorías
+  (apple2orange, horse2zebra, summer2winter, cityscapes, facades, map2sat, Ukiyoe,
+  Van Gogh, Cezanne, Monet).
+- **StarGAN**: 19.990 imágenes. 1.999 reales de CelebA y 17.991 generadas con 5 cambios de
+  atributos faciales (pelo, género, edad) y combinaciones.
+- Split 50% train / 25% validación / 25% test, 50 épocas, batch 40.
+- Resultados en test: 99,71% (CycleGAN) y 99,37% (StarGAN).
+- Cruce: entrenar en CycleGAN y probar en StarGAN da 99,49% (Tabla 1; el texto dice 99,45%).
+  Entrenar en StarGAN y probar en CycleGAN da 93,42%.
+- Tabla 3 (JPEG, en CycleGAN): sin entrenar con JPEG, la accuracy cae a 74,5 / 69,5 / 64,5%
+  con calidad 95 / 85 / 75. Entrenando con JPEG sube a 93,8 / 91,6 / 87,3%.
+
+**Observación nuestra (interpretación, no está en el paper):** en StarGAN las reales de CelebA
+son JPEG y las generadas probablemente se guardaron en PNG, y las clases están desbalanceadas
+1 a 9. Parte del 99% podría venir de detectar la compresión y no la huella de la GAN.
+Eso sería coherente con nuestro ~77% en el dataset de Kaggle, donde todo es JPEG. Hay que
+verificarlo (ver `diagnostico_jpeg.py` más abajo).
+
+## 2026-12-04 · Decisiones de implementación
+
+El paper no especifica estos detalles, así que los decidimos nosotros:
+
+- **Vecino de la co-ocurrencia**: horizontal, a distancia 1 (`offset = (0, 1)`).
+- **Normalización**: cuentas / cantidad de pares × 256², para que el valor medio de una celda sea 1
+  y no dependa del tamaño de la imagen. Alternativa disponible: `--norm log`.
+- **Imagen completa**: no se redimensiona antes de calcular la co-ocurrencia, porque eso borraría
+  la huella que busca el método.
+- **CNN**: la del paper (3 bloques conv 3x3 + conv 5x5 + max pool con 32/64/128 filtros, densas
+  de 256 y 256). Agregamos ReLU después de cada conv y de cada densa, convoluciones sin padding.
+  Queda con ~22 M de parámetros, casi todos en la primera densa (128×26×26 → 256).
+- **Optimizador**: el paper dice "una variante de SGD adaptativo". Usamos Adam, lr 1e-4, pérdida BCE
+  sobre un logit.
+- **Variante liviana**: SVM con kernel RBF sobre la co-ocurrencia agrupada a 32×32 por canal
+  (3.072 valores, en log), calibrada para dar probabilidades.
+- **Entorno**: proyecto Python con scripts (no notebook). Se desarrolla en una Mac y se entrena en
+  un servidor con una H100 compartida, así que `entrenar.py` limita la VRAM con `--max-vram-gb`
+  (8 GB por defecto).
+
+## 2026-12-04 · Bug: tope de VRAM en el servidor
+
+`torch.cuda.set_per_process_memory_fraction` falló con
+`ValueError: Expected a torch.device with a specified index`, porque le pasábamos
+`torch.device("cuda")` sin número de placa. Arreglo: `pick_device` ahora devuelve siempre
+`cuda:N` con índice explícito (commit 72c2591). Servidor con Python 3.14.
+
+## 2026-12-04 · Corrida 1: CNN, 10.000 imágenes por clase
+
+Configuración: `python3 entrenar.py` con los valores por defecto (10.000 por clase en train,
+2.000 por clase en validación, batch 40, lr 1e-4, sin dropout). ~20 s por época en la H100.
+
+| Época | train loss | train acc | val loss | val acc |
+|---|---|---|---|---|
+| 1 | 0,683 | 0,557 | 0,656 | 0,627 |
+| 4 | 0,523 | 0,734 | 0,542 | 0,721 |
+| 7 | 0,409 | 0,810 | **0,489** | 0,764 |
+| 11 | 0,212 | 0,913 | 0,663 | **0,772** |
+| 15 | 0,064 | 0,977 | 0,934 | 0,770 |
+| 19 | 0,039 | 0,987 | 1,042 | 0,763 |
+
+(Se cortó a mano en la época 19.)
+
+**Lectura:** overfitting claro. Train llega a 99% y validación se estanca en 76-77%.
+La pérdida de validación tiene su mínimo en la época 7 y después sube sin parar: el modelo se
+vuelve cada vez más confiado en predicciones que fallan. Lejos del 99% del paper.
+
+**Hipótesis:**
+1. Las imágenes del 140k de Kaggle son todas JPEG, y la compresión borra parte de la huella
+   de la GAN (como en la Tabla 3 del paper).
+2. La primera densa tiene ~22 M de parámetros para 20.000 imágenes: mucha capacidad para memorizar.
+
+**Próximos pasos:**
+- Corte temprano por pérdida de validación (agregado: `--paciencia`, 10 por defecto).
+- Regularización: `--dropout 0.5`, `--weight-decay 1e-4` (agregados).
+- Más datos: `--max-por-clase 0` usa las 50.000 por clase del train.
+- Probar `--norm log`.
+- Revisar con qué calidad JPEG viene cada clase: `python diagnostico_jpeg.py`.
+- Probar con imágenes sin comprimir (PNG) para separar el efecto de la compresión.
