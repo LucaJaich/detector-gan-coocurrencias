@@ -13,6 +13,7 @@
 
 % Marcador para cosas pendientes (se ve en rojo en el PDF)
 \newcommand{\pendiente}[1]{\textcolor{red}{[PENDIENTE: #1]}}
+\newcommand{\falta}{\textcolor{red}{falta}}
 
 \title{¿Real o generada? Detección de imágenes de GAN con matrices de co-ocurrencia\\[0.3em]
 \large Trabajo Práctico Final · Reconocimiento de Elementos Visuales 2026}
@@ -205,72 +206,24 @@ Línea de base & Una SVM con kernel RBF sobre las matrices agrupadas a $32\times
 \label{tab:decisiones}
 \end{table}
 
-\paragraph{Datos.} Usamos \emph{140k Real and Fake Faces}: 70.000 caras reales de FFHQ y 70.000
-caras generadas con StyleGAN, todas de $256\times256$ y ya divididas en entrenamiento (100.000),
-validación (20.000) y prueba (20.000). Antes de entrenar revisamos el formato de las dos clases,
-para descartar el sesgo de formato mencionado en la introducción: en una muestra de 300 imágenes
-por clase, todas eran JPEG con calidad estimada 95. Es decir, el detector no puede separar las
-clases por cómo están guardadas; tiene que encontrar la huella del generador, y además ya parte de
-imágenes comprimidas, que es el caso en que el paper reporta peor rendimiento.
+\subsection{Validación: réplica con los datos del paper}\label{sec:replica}
 
-\begin{figure}[h]
-  \centering
-  \fbox{\parbox[c][4cm][c]{0.9\linewidth}{\centering\pendiente{figura: matriz de co-ocurrencia
-  promedio de caras reales, de caras generadas y mapa de calor de la diferencia (escala log),
-  sin y con compresión}}}
-  \caption{Matrices de co-ocurrencia promedio (canal \pendiente{R/G/B}, vecino horizontal) en
-  \emph{140k Real and Fake Faces}.}
-  \label{fig:matrices}
-\end{figure}
-
-\paragraph{Resultados en 140k Faces.} La primera corrida usó 10.000 imágenes por clase y ninguna
-regularización. Mostró un sobreajuste claro: la accuracy de entrenamiento llegó a 99\% mientras la
-de validación se estancó en 77{,}2\%, y la pérdida de validación tuvo su mínimo en la época 7 y
-después subió sin parar. La segunda corrida usó todo el conjunto de entrenamiento (50.000
-imágenes por clase) con \emph{dropout} y \emph{weight decay}, y llegó a 86{,}6\% de accuracy de
-validación en la época 9. El sobreajuste reaparece desde la época 7, aunque más lento. Como
-cambiamos datos y regularización a la vez, no podemos separar cuánto aporta cada uno.
-\pendiente{resultados finales de la corrida 2 en el conjunto de prueba (accuracy, AUC, tasa de
-falsos positivos), curvas de entrenamiento y resultado de la SVM}
-
-\begin{table}[h]
-\centering\small
-\begin{tabular}{@{}lccc@{}}
-\toprule
-Modelo & Imágenes de train & Acc.\ validación & Acc.\ prueba \\
-\midrule
-CNN, corrida 1 (sin regularización) & 20.000 & 77{,}2\% & -- \\
-CNN, corrida 2 (con regularización) & 100.000 & 86{,}6\%\,\pendiente{final} & \pendiente{} \\
-SVM (línea de base) & \pendiente{} & -- & \pendiente{} \\
-\bottomrule
-\end{tabular}
-\caption{Resultados en \emph{140k Real and Fake Faces}.}
-\label{tab:resultados140k}
-\end{table}
-
-Estamos lejos del 99\% del paper. Lo más parecido en el paper es su tabla de compresión: con
-imágenes JPEG de calidad 95 obtienen entre 74{,}5\% (entrenando sin compresión) y 93{,}8\%
-(entrenando con imágenes comprimidas), aunque con otro tipo de imágenes. Tenemos dos hipótesis
-que no son excluyentes. La primera es la compresión: todo el dataset ya viene en JPEG, que borra
-parte de la huella. La segunda es el tamaño: las caras de FFHQ y de StyleGAN son originalmente de
-$1024\times1024$, así que es probable que las de este dataset se hayan achicado a $256\times256$,
-y ese remuestreo promedia píxeles vecinos y puede borrar la huella antes de la compresión.
-
-\paragraph{Replicación con los datos del paper.} Para separar un error de implementación de un
-efecto de los datos, repetimos el experimento del paper en StarGAN. Armamos el dataset como ellos:
+Antes de usar datos que el paper no usó, repetimos su experimento en StarGAN, para poder separar
+después un error de implementación de un efecto de los datos. Armamos el dataset como ellos:
 las 1.999 caras de prueba de CelebA que usa StarGAN, recortadas a $128\times128$, y 17.991
 generadas a partir de ellas con el generador preentrenado oficial de StarGAN (CelebA,
-$128\times128$, 5 atributos). Cada cara real da 9 versiones: pelo negro, rubio y castaño, cambio de
-género, cambio de edad, y cuatro combinaciones (género y edad; pelo negro y género; pelo rubio y
-edad; pelo castaño, género y edad). Como cada
-cara real da lugar a varias generadas, repartimos 50/25/25 \emph{por cara}, para que una misma
+$128\times128$, 5 atributos). No entrenamos ninguna GAN: igual que los autores, usamos los pesos
+publicados. Cada cara real da 9 versiones: pelo negro, rubio y castaño, cambio de
+género, cambio de edad, y cuatro combinaciones elegidas por nosotros porque el paper no dice
+cuáles (género y edad; pelo negro y género; pelo rubio y edad; pelo castaño, género y edad). Como
+cada cara real da lugar a varias generadas, repartimos 50/25/25 \emph{por cara}, para que una misma
 persona no aparezca en entrenamiento y en prueba. Las reales quedan en JPEG de calidad 95 y las
 generadas en PNG. Entrenamos hasta 50 épocas con lotes de 40, como el paper, con corte temprano si la
 pérdida de validación no mejora en 5 épocas, y nos quedamos con el mejor modelo en validación.
-Entrenamos igual las dos variantes de formato que comparamos más abajo. En la primera, la accuracy de entrenamiento llegó a 100\%, así
-que también hay sobreajuste. La figura~\ref{fig:stargan} muestra ejemplos:
-la identidad se mantiene y los atributos cambian como se espera, y en el pelo rubio el patrón de
-tablero de ajedrez del upsampling (sección~\ref{sec:paper}) se ve a simple vista.
+Entrenamos igual las dos variantes de formato que comparamos más abajo. En la primera, la accuracy
+de entrenamiento llegó a 100\%, así que también hay sobreajuste. La figura~\ref{fig:stargan}
+muestra ejemplos: la identidad se mantiene y los atributos cambian como se espera, y en el pelo
+rubio el patrón de tablero de ajedrez del upsampling (sección~\ref{sec:paper}) se ve a simple vista.
 
 \begin{figure}[h]
   \centering
@@ -283,8 +236,9 @@ tablero de ajedrez del upsampling (sección~\ref{sec:paper}) se ve a simple vist
 \end{figure}
 
 En el conjunto de prueba (501 reales y 4.509 generadas) obtenemos 96{,}9\% de accuracy, contra
-99{,}37\% del paper, con AUC de 0{,}971. A primera vista, la implementación queda cerca del
-número publicado. Pero la accuracy esconde algo importante: como 9 de cada 10 imágenes son
+99{,}37\% del paper, con AUC de 0{,}971. Con esto damos la implementación por validada: en las
+mismas condiciones que el paper llegamos a 2{,}5 puntos de su número, sin su código. Pero la
+accuracy esconde algo importante: como 9 de cada 10 imágenes son
 generadas, un clasificador que diga siempre ``generada'' ya acierta 90\%. Mirando cada clase por
 separado, el modelo detecta 99{,}3\% de las generadas pero marca como generadas 24{,}5\% de las
 reales (123 de 501), y la accuracy balanceada (el promedio de los aciertos en cada clase) es
@@ -316,13 +270,120 @@ tasa de fotos reales clasificadas como generadas.}
 
 Con el mismo formato en las dos clases, la accuracy baja menos de tres puntos, pero solo porque casi
 todo el conjunto de prueba son generadas. Lo que cambia es la clase real: el modelo pasa a marcar
-como generadas la mitad de las fotos reales (51{,}1\%), la AUC cae de 0{,}971 a 0{,}867 y la
+como generadas la mitad de las fotos reales (51{,}1\%, 256 de 501), la AUC cae de 0{,}971 a 0{,}867 y la
 accuracy balanceada de 87{,}4\% a 74{,}0\%. Es decir, buena parte de lo que separaba las clases
-era la diferencia de formato y no la huella del generador. Esto sugiere que el 99{,}37\% del paper
-también podría estar inflado por el mismo atajo, pero es una hipótesis nuestra: no tenemos su
-dataset ni sabemos en qué formato guardaron las imágenes. Para el diario, que recibe todas las
+era la diferencia de formato y no la huella del generador. Para el diario, que recibe todas las
 fotos ya comprimidas por WhatsApp, el caso que importa es el segundo, y ahí el detector marcaría
 como falsa una de cada dos fotos reales; volvemos a esto en la sección~\ref{sec:fp}.
+
+\subsection{Qué nos hace dudar del 99\% del paper}\label{sec:dudas}
+
+La réplica funciona, pero al hacerla encontramos varios motivos para leer el 99\% con cuidado.
+Ninguno prueba que el resultado del paper esté mal; juntos indican que mide algo más fácil que lo
+que le importa al diario.
+\begin{itemize}
+  \item \textbf{Solo reporta accuracy, con clases desbalanceadas.} En StarGAN 9 de cada 10
+  imágenes son generadas, así que el piso de ``decir siempre generada'' es 90\%. El paper no
+  corrige el desbalance ni informa AUC, errores por clase o falsos positivos; lo menciona una sola
+  vez, como posible causa de su peor resultado cruzado (93{,}42\%). En nuestra réplica, un 96{,}9\%
+  de accuracy convive con una de cada cuatro caras reales marcadas como falsas.
+  \item \textbf{La diferencia de formato.} Las reales de CelebA se distribuyen en JPEG y las
+  generadas salen del generador sin comprimir. El paper no dice en qué formato guardó cada clase.
+  En nuestra réplica, igualar el formato duplica las reales marcadas (de 24{,}5\% a 51{,}1\%) y baja
+  la AUC de 0{,}971 a 0{,}867 (cuadro~\ref{tab:stargan}).
+  \item \textbf{Sus propios números apuntan a la compresión.} En su comparación por categoría de
+  CycleGAN, las dos únicas categorías donde el método anda mal son \emph{facades} (80{,}63\%) y
+  \emph{cityscapes} (92{,}00\%), todas las demás superan 97{,}5\%, y los autores lo atribuyen a que
+  las imágenes originales de esas categorías estaban en JPEG. Su tabla de compresión va en la misma
+  dirección: entrenado con originales, JPEG de calidad 95 lo baja a 74{,}5\%.
+  \item \textbf{Detalles de reporte.} El dataset de CycleGAN se describe con 36.302 imágenes, pero
+  las cantidades por categoría suman 18.331 generadas en lugar de 18.151, y en otra sección se habla
+  de 35.302. El resultado de CycleGAN a StarGAN es 99{,}49\% en la tabla y 99{,}45\% en el texto, y
+  el promedio por categoría que informan (97{,}84\%) no es el promedio simple de las diez
+  categorías (96{,}8\%), que probablemente esté ponderado por cantidad de imágenes sin que lo
+  digan. Son diferencias chicas, pero hacen difícil reproducir los números exactos.
+\end{itemize}
+Nuestra hipótesis es que parte del 99{,}37\% de StarGAN viene del atajo de formato y no de la huella
+del generador. No la podemos confirmar, porque no tenemos su dataset ni sabemos cómo lo guardaron.
+Lo que sí muestra la réplica es que, con el formato igualado, la misma implementación que llega a
+96{,}9\% deja de ser útil para separar caras reales.
+
+\subsection{Un dataset sin atajo de formato: 140k Real and Fake Faces}\label{sec:140k}
+
+\paragraph{Datos.} Para el resto del trabajo usamos \emph{140k Real and Fake Faces}: 70.000 caras
+reales de FFHQ y 70.000 caras generadas con StyleGAN, todas de $256\times256$ y ya divididas en
+entrenamiento (100.000), validación (20.000) y prueba (20.000). Las clases están balanceadas, así que
+acá la accuracy sí es informativa (el piso es 50\%). Revisamos el formato de las dos clases: en una
+muestra de 300 imágenes por clase, todas eran JPEG con calidad estimada 95. Es decir, el detector no
+puede separar las clases por cómo están guardadas; tiene que encontrar la huella del generador, y
+además ya parte de imágenes comprimidas, que es el caso en que el paper reporta peor rendimiento y
+el más parecido a lo que recibe el diario.
+
+\begin{figure}[h]
+  \centering
+  \fbox{\parbox[c][4cm][c]{0.9\linewidth}{\centering\pendiente{figura: matriz de co-ocurrencia
+  promedio de caras reales, de caras generadas y mapa de calor de la diferencia (escala log),
+  sin y con compresión}}}
+  \caption{Matrices de co-ocurrencia promedio (canal \pendiente{R/G/B}, vecino horizontal) en
+  \emph{140k Real and Fake Faces}.}
+  \label{fig:matrices}
+\end{figure}
+
+\paragraph{Resultados.} La primera corrida usó 10.000 imágenes por clase y ninguna
+regularización. Mostró un sobreajuste claro: la accuracy de entrenamiento llegó a 99\% mientras la
+de validación se estancó en 77{,}2\%, y la pérdida de validación tuvo su mínimo en la época 7 y
+después subió sin parar. La segunda corrida usó todo el conjunto de entrenamiento (50.000
+imágenes por clase) con \emph{dropout} y \emph{weight decay}, y llegó a 86{,}6\% de accuracy de
+validación en la época 9. El sobreajuste reaparece desde la época 7, aunque más lento. Como
+cambiamos datos y regularización a la vez, no podemos separar cuánto aporta cada uno.
+\pendiente{resultados finales de la corrida 2 en el conjunto de prueba (accuracy, AUC, tasa de
+falsos positivos), curvas de entrenamiento y resultado de la SVM}
+
+Estamos lejos del 99\% del paper. Lo más parecido en el paper es su tabla de compresión: con
+imágenes JPEG de calidad 95 obtienen entre 74{,}5\% (entrenando sin compresión) y 93{,}8\%
+(entrenando con imágenes comprimidas), aunque con otro tipo de imágenes. Tenemos dos hipótesis
+que no son excluyentes. La primera es la compresión: todo el dataset ya viene en JPEG, que borra
+parte de la huella. La segunda es el tamaño: las caras de FFHQ y de StyleGAN son originalmente de
+$1024\times1024$, así que es probable que las de este dataset se hayan achicado a $256\times256$,
+y ese remuestreo promedia píxeles vecinos y puede borrar la huella antes de la compresión.
+
+\subsection{Resumen de resultados}\label{sec:resumen}
+
+El cuadro~\ref{tab:general} junta todas las corridas con los números del paper. Las columnas que el
+paper no informa quedan vacías; lo que todavía nos falta medir está en rojo.
+
+\begin{table}[h]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Dataset & Formato & Gen.\,:\,real & Acc.\ val. & Acc.\ prueba & AUC & Reales marc. & Acc.\ bal. \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Paper}} \\
+CycleGAN & ? & 1\,:\,1 & 99{,}40\% & 99{,}71\% & -- & -- & -- \\
+StarGAN  & ? & 9\,:\,1 & 99{,}39\% & 99{,}37\% & -- & -- & -- \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Nuestra réplica (CNN)}} \\
+StarGAN & JPEG/PNG & 9\,:\,1 & 96{,}9\% & 96{,}9\% & 0{,}971 & 24{,}5\% & 87{,}4\% \\
+StarGAN & JPEG/JPEG & 9\,:\,1 & \falta & 94{,}1\% & 0{,}867 & 51{,}1\% & 74{,}0\% \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{140k Real and Fake Faces}} \\
+CNN, 20k img., sin reg. & JPEG/JPEG & 1\,:\,1 & 77{,}2\% & -- & -- & -- & -- \\
+CNN, 100k img., con reg. & JPEG/JPEG & 1\,:\,1 & 86{,}6\% & \falta & \falta & \falta & \falta \\
+SVM (base) & JPEG/JPEG & 1\,:\,1 & \falta & \falta & \falta & \falta & \falta \\
+\bottomrule
+\end{tabular}
+\caption{Todas las corridas, con umbral 0{,}5. Formato: el de las reales y el de las generadas (JPEG de calidad 95); ``?'' indica que el paper no lo informa. ``Reales marc.'' es la tasa de fotos reales
+clasificadas como generadas; ``Acc.\ bal.'' es el promedio de los aciertos en cada clase. La
+corrida de 20.000 imágenes no se evaluó en prueba porque la reemplazó la de 100.000.}
+\label{tab:general}
+\end{table}
+
+La lectura del cuadro es la de toda esta sección. En las condiciones del paper la implementación
+se acerca a su número, pero apenas se saca el atajo de formato (StarGAN en JPEG) o se pasa a un
+dataset balanceado y comprimido (140k Faces), el desempeño cae lejos del 99\%. Esa es la base
+sobre la que respondemos las preguntas del diario en las secciones que siguen.
+
 
 \section{¿Sirve con los generadores de hoy?}\label{sec:actuales}
 \pendiente{punto 5}
