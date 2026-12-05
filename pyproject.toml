@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gandetect"
+version = "1.0.0"
+description = "Detector de imágenes generadas por GAN con matrices de co-ocurrencia (Nataraj et al., 2019)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "torch>=2.2",
+    "scikit-learn>=1.3",
+    "matplotlib>=3.7",
+    "joblib>=1.3",
+    "kagglehub>=0.3",
+]
+
+[tool.setuptools]
+packages = ["gandetect"]

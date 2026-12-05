@@ -4,3 +4,10 @@ __pycache__/
 venv/
 datos/
 resultados/
+*.egg-info/
+build/
+# Auxiliares de LaTeX
+informe/*.aux
+informe/*.log
+informe/*.out
+informe/*.toc

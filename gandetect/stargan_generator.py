@@ -12,12 +12,11 @@ autores de StarGAN (como hicieron Nataraj et al.). Arquitectura (apéndice de St
 Todas las capas (menos la última) llevan InstanceNorm y ReLU. El orden de las capas dentro de
 `self.main` tiene que coincidir con el del archivo .ckpt, que guarda los pesos por posición.
 
-Prueba rápida (3 caras, sus 9 versiones falsas, en una imagen):
-    python -m gandetect.stargan_generator
+`grilla_ejemplos` arma la figura del informe con caras reales y sus 9 versiones falsas
+(la usa experimentos/01_replica_stargan.py).
 """
 from __future__ import annotations
 
-import argparse
 import random
 from pathlib import Path
 
@@ -140,32 +139,25 @@ def generate(net, face: np.ndarray, labels: list[list[int]], device) -> np.ndarr
     return y.clamp(-1, 1).add(1).div(2).mul(255).round().byte().permute(0, 2, 3, 1).cpu().numpy()
 
 
-def main():
+def grilla_ejemplos(descargas: str | Path, salida: str | Path, n_caras: int = 3,
+                    dispositivo: str = "auto") -> Path:
+    """Guarda una imagen con `n_caras` caras de test (filas): la original y sus 9 versiones falsas."""
     from .model import pick_device
 
-    p = argparse.ArgumentParser(description="Genera una imagen de ejemplo con 3 caras y sus 9 versiones falsas")
-    p.add_argument("--descargas", default="datos/stargan_descargas")
-    p.add_argument("--salida", default="resultados/stargan_ejemplos.png")
-    p.add_argument("--dispositivo", default="auto")
-    args = p.parse_args()
-
-    root = Path(args.descargas)
+    root = Path(descargas)
     attr_file = next(root.rglob("list_attr_celeba.txt"))
     images_dir = attr_file.parent / "images"
-    device = pick_device(args.dispositivo)
+    device = pick_device(dispositivo)
     net = load_pretrained(next(root.rglob("*-G.ckpt")), device)
 
     rows = []
-    for name, orig in stargan_test_split(attr_file)[:3]:
+    for name, orig in stargan_test_split(attr_file)[:n_caras]:
         face = load_face(images_dir / name)
         fakes = generate(net, face, [target_labels(orig, e) for e in EDITS.values()], device)
         rows.append(np.concatenate([face, *fakes], axis=1))
-    out = Path(args.salida)
+    out = Path(salida)
     out.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.concatenate(rows, axis=0)).save(out)
     print("Columnas: original, " + ", ".join(EDITS))
     print(f"Guardado en {out}")
-
-
-if __name__ == "__main__":
-    main()
+    return out

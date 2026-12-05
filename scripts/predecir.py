@@ -1,18 +1,17 @@
 """Dada una o más imágenes, dice si parecen generadas por IA.
 
 Ejemplos:
-    python predecir.py foto.jpg
-    python predecir.py carpeta_con_fotos/ --modelo resultados/cnn/mejor.pt
-    python predecir.py foto.jpg --modelo resultados/svm/svm.joblib
+    python scripts/predecir.py foto.jpg
+    python scripts/predecir.py carpeta_con_fotos/ --modelo resultados/cnn/mejor.pt
+    python scripts/predecir.py foto.jpg --modelo resultados/svm/svm.joblib
 """
-from __future__ import annotations
-
 import argparse
 from pathlib import Path
 
 from gandetect.cooccurrence import load_rgb
 from gandetect.data import IMG_EXTS
 from gandetect.detector import Detector
+from gandetect.rutas import RESULTADOS
 
 
 def iter_images(paths):
@@ -26,13 +25,14 @@ def iter_images(paths):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("imagenes", nargs="+", help="Archivos o carpetas")
-    p.add_argument("--modelo", default="resultados/cnn/mejor.pt", help="Modelo .pt (CNN) o .joblib (SVM)")
+    p.add_argument("--modelo", default=str(RESULTADOS / "cnn" / "mejor.pt"), help="Modelo .pt (CNN) o .joblib (SVM)")
     p.add_argument("--umbral", type=float, default=0.5, help="Probabilidad a partir de la cual decimos 'generada'")
     p.add_argument("--dispositivo", default="auto")
     args = p.parse_args()
 
     if not Path(args.modelo).exists():
-        raise SystemExit(f"No encuentro el modelo {args.modelo}. Entrená uno con entrenar.py o entrenar_svm.py")
+        raise SystemExit(f"No encuentro el modelo {args.modelo}. Entrená uno con scripts/entrenar.py "
+                         "o scripts/entrenar_svm.py")
     det = Detector(args.modelo, args.dispositivo)
 
     for path in iter_images(args.imagenes):

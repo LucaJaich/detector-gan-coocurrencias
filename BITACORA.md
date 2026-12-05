@@ -287,3 +287,29 @@ Test (501 reales, 4.509 falsas), umbral 0,5:
   corridas JPEG coinciden en 51,1% de reales marcadas como IA (256 de 501).
 - La conclusión de la corrida 4 se mantiene: con el mismo formato en las dos clases, el detector marca
   como IA la mitad de las caras reales. Buena parte del desempeño con JPEG+PNG venía del atajo de formato.
+
+## 2026-12-05 · Reorganización del repositorio
+
+Para cumplir con "código limpio" y "las tablas y figuras del informe tienen que salir del código":
+
+- `gandetect/` sigue siendo el método. Se le sumó la lógica que antes estaba en los scripts:
+  `entrenamiento.py`, `evaluacion.py`, `svm.py`, `datasets.py` (descargas y armado de StarGAN),
+  `diagnostico.py` y `rutas.py`. Se instala con `pip install -e .` (`pyproject.toml`, que
+  reemplaza a `requirements.txt`).
+- Los scripts pasaron a `scripts/` y quedaron como envoltorios finitos. `descargar_datos.py` ahora
+  es `scripts/descargar_140k.py`; `prueba_rapida.py` es `tests/test_humo.py`.
+- Nuevo `experimentos/`: un script por experimento del informe con la configuración exacta de las
+  corridas de esta bitácora (`01_replica_stargan.py`: corridas 3 y 4 definitivas;
+  `02_140k.py`: corridas 1 y 2 y la SVM) y `tablas_informe.py`, que arma los cuadros del informe
+  desde `resultados/`. El informe ya no tiene números de tablas escritos a mano.
+- Los comandos de las entradas anteriores quedan como se corrieron: `python3 entrenar.py ...`
+  ahora es `python scripts/entrenar.py ...` con los mismos argumentos.
+
+Dos cosas que aparecieron al reorganizar:
+
+- **Bug con Python 3.14:** `evaluar --jpeg/--escala` con `--workers` > 0 fallaba con
+  `PicklingError`. Desde Python 3.14, Linux arranca los procesos del DataLoader con
+  "forkserver", que tiene que serializar la transformación, y era una función local.
+  Ahora es una clase (`transforms.WhatsApp`). Afectaba justo a la evaluación tipo WhatsApp.
+- **Redondeo:** las reales marcadas como IA en StarGAN JPEG/PNG son 123 de 501 = 24,55%, que
+  redondeado a un decimal da 24,6% (el informe decía 24,5%).

@@ -20,20 +20,21 @@ import torch
 from torch.utils.data import Dataset
 
 from .cooccurrence import cooccurrence_features, load_rgb
+from .rutas import DATOS
 
 CLASSES = {"real": 0, "fake": 1}
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-DEFAULT_DATA_FILE = Path(__file__).resolve().parent.parent / "datos" / "ruta_140k.txt"
+DEFAULT_DATA_FILE = DATOS / "ruta_140k.txt"  # lo escribe datasets.descargar_140k
 
 
-def resolve_data_root(path: str | None) -> Path:
-    """Usa --datos si vino; si no, la ruta que dejó descargar_datos.py."""
+def resolve_data_root(path: str | Path | None) -> Path:
+    """Usa la carpeta pedida si vino; si no, la del dataset 140k que dejó scripts/descargar_140k.py."""
     if path:
         root = Path(path)
     elif DEFAULT_DATA_FILE.exists():
         root = Path(DEFAULT_DATA_FILE.read_text().strip())
     else:
-        raise SystemExit("No sé dónde están los datos: corré descargar_datos.py o pasá --datos")
+        raise SystemExit("No sé dónde están los datos: corré scripts/descargar_140k.py o pasá --datos")
     if not root.exists():
         raise SystemExit(f"No existe la carpeta de datos: {root}")
     return root

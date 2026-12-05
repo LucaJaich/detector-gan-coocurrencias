@@ -1,0 +1,142 @@
+"""Genera las tablas del informe a partir de los resultados de los experimentos.
+
+Lee, para cada corrida, resultados/<corrida>/historial.csv (mejor accuracy de validación) y
+resultados/<corrida>/eval_test/metricas.json (métricas en test), y escribe en informe/tablas/
+un .tex por cuadro con solo el `tabular` (el título y la etiqueta quedan en informe.tex).
+Lo que todavía no se corrió aparece como \\falta (en rojo en el PDF).
+
+Los experimentos lo llaman al terminar; también se puede correr solo:
+    python experimentos/tablas_informe.py
+    python experimentos/tablas_informe.py --resultados /otra/carpeta/resultados
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+from gandetect.evaluacion import nombre_evaluacion
+from gandetect.rutas import INFORME, RESULTADOS
+
+FALTA = r"\falta"
+NO_APLICA = "--"
+ENCABEZADO = "% Generado por experimentos/tablas_informe.py a partir de resultados/. No editar a mano.\n"
+
+# Números publicados por Nataraj et al. (2019): no son resultados nuestros, son la referencia.
+PAPER = {
+    "CycleGAN": {"val": 0.9940, "test": 0.9971},
+    "StarGAN": {"val": 0.9939, "test": 0.9937},
+}
+
+
+# --------------------------------------------------------------------------- formato
+
+def pct(x: float | None, decimales: int = 1) -> str:
+    """0.9693 -> 96{,}9\\% (coma decimal, como en el resto del informe)."""
+    if x is None:
+        return FALTA
+    return f"{100 * x:.{decimales}f}".replace(".", "{,}") + r"\%"
+
+
+def dec(x: float | None, decimales: int = 3) -> str:
+    """0.9712 -> 0{,}971"""
+    if x is None:
+        return FALTA
+    return f"{x:.{decimales}f}".replace(".", "{,}")
+
+
+def fila(*celdas: str) -> str:
+    return " & ".join(celdas) + r" \\"
+
+
+# --------------------------------------------------------------------------- lectura
+
+def mejor_val_acc(resultados: Path, corrida: str) -> float | None:
+    """La accuracy de validación del modelo guardado como mejor.pt (el máximo del historial)."""
+    path = resultados / corrida / "historial.csv"
+    if not path.exists():
+        return None
+    with open(path) as f:
+        return max(float(r["val_acc"]) for r in csv.DictReader(f))
+
+
+def metricas_test(resultados: Path, corrida: str) -> dict | None:
+    path = resultados / corrida / nombre_evaluacion("test") / "metricas.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def celdas_test(m: dict | None) -> list[str]:
+    """Accuracy, AUC, reales marcadas como generadas y accuracy balanceada."""
+    if m is None:
+        return [FALTA] * 4
+    return [pct(m["accuracy"]), dec(m["auc"]), pct(m["tasa_falsos_positivos"]), pct(m["accuracy_balanceada"])]
+
+
+# --------------------------------------------------------------------------- cuadros
+
+def tabla_stargan(resultados: Path) -> str:
+    """Cuadro tab:stargan: las dos variantes de formato de la réplica, contra el paper."""
+    lineas = [r"\begin{tabular}{@{}lccccc@{}}", r"\toprule",
+              fila("Formato (reales / generadas)", "Accuracy", "AUC", "Generadas detectadas",
+                   "Reales marcadas", r"Acc.\ balanceada"),
+              r"\midrule"]
+    for formato, corrida in [("JPEG 95 / PNG", "cnn_stargan_png"), ("JPEG 95 / JPEG 95", "cnn_stargan_jpg")]:
+        m = metricas_test(resultados, corrida)
+        acc, auc, fp, bal = celdas_test(m)
+        lineas.append(fila(formato, acc, auc, pct(m["tasa_deteccion"]) if m else FALTA, fp, bal))
+    lineas += [r"\midrule",
+               fila("Paper (formato no informado)", pct(PAPER["StarGAN"]["test"], 2), *[NO_APLICA] * 4),
+               r"\bottomrule", r"\end{tabular}"]
+    return ENCABEZADO + "\n".join(lineas) + "\n"
+
+
+# (dataset, formato, generadas:reales, carpeta en resultados/, ¿se evalúa en test?)
+CORRIDAS_GENERAL = {
+    r"Nuestra réplica (CNN)": [
+        ("StarGAN", "JPEG/PNG", r"9\,:\,1", "cnn_stargan_png", True),
+        ("StarGAN", "JPEG/JPEG", r"9\,:\,1", "cnn_stargan_jpg", True),
+    ],
+    r"140k Real and Fake Faces": [
+        ("CNN, 20k img., sin reg.", "JPEG/JPEG", r"1\,:\,1", "cnn", False),
+        ("CNN, 100k img., con reg.", "JPEG/JPEG", r"1\,:\,1", "cnn_full", True),
+        ("SVM (base)", "JPEG/JPEG", r"1\,:\,1", "svm", True),
+    ],
+}
+
+
+def tabla_general(resultados: Path) -> str:
+    """Cuadro tab:general: todas las corridas juntas, con los números del paper."""
+    lineas = [r"\begin{tabular}{@{}llcccccc@{}}", r"\toprule",
+              fila("Dataset", "Formato", r"Gen.\,:\,real", r"Acc.\ val.", r"Acc.\ prueba", "AUC",
+                   "Reales marc.", r"Acc.\ bal."),
+              r"\midrule", r"\multicolumn{8}{@{}l}{\emph{Paper}} \\"]
+    for dataset, ratio in [("CycleGAN", r"1\,:\,1"), ("StarGAN", r"9\,:\,1")]:
+        lineas.append(fila(dataset, "?", ratio, pct(PAPER[dataset]["val"], 2), pct(PAPER[dataset]["test"], 2),
+                           *[NO_APLICA] * 3))
+    for grupo, corridas in CORRIDAS_GENERAL.items():
+        lineas += [r"\midrule", rf"\multicolumn{{8}}{{@{{}}l}}{{\emph{{{grupo}}}}} \\"]
+        for dataset, formato, ratio, corrida, en_test in corridas:
+            # La SVM no tiene validación: se entrena una sola vez, sin elegir época.
+            val = NO_APLICA if corrida == "svm" else pct(mejor_val_acc(resultados, corrida))
+            test = celdas_test(metricas_test(resultados, corrida)) if en_test else [NO_APLICA] * 4
+            lineas.append(fila(dataset, formato, ratio, val, *test))
+    lineas += [r"\bottomrule", r"\end{tabular}"]
+    return ENCABEZADO + "\n".join(lineas) + "\n"
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--resultados", default=str(RESULTADOS), help="Carpeta con los resultados de los experimentos")
+    p.add_argument("--salida", default=str(INFORME / "tablas"), help="Dónde escribir los .tex")
+    args = p.parse_args(argv)
+
+    resultados, salida = Path(args.resultados), Path(args.salida)
+    salida.mkdir(parents=True, exist_ok=True)
+    for nombre, generar in [("stargan.tex", tabla_stargan), ("general.tex", tabla_general)]:
+        (salida / nombre).write_text(generar(resultados))
+        print(f"Tabla escrita en {salida / nombre}")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,6 +6,7 @@ en JPEG y achicada, ¿el detector sigue funcionando?
 from __future__ import annotations
 
 import io
+from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
@@ -27,16 +28,24 @@ def resize(img: np.ndarray, scale: float) -> np.ndarray:
     return np.asarray(Image.fromarray(img).resize(size, Image.BILINEAR), dtype=np.uint8)
 
 
-def build(jpeg_quality: int | None = None, scale: float | None = None):
-    """Arma una transformación: primero achica, después recomprime (como WhatsApp)."""
-    if jpeg_quality is None and scale is None:
-        return None
+@dataclass(frozen=True)
+class WhatsApp:
+    """Primero achica, después recomprime. Es una clase (y no una función local) para que se
+    pueda pasar a los procesos del DataLoader: desde Python 3.14 Linux arranca los procesos con
+    "forkserver", que necesita serializar todo lo que reciben."""
+    jpeg_quality: int | None = None
+    scale: float | None = None
 
-    def _t(img: np.ndarray) -> np.ndarray:
-        if scale is not None and scale != 1.0:
-            img = resize(img, scale)
-        if jpeg_quality is not None:
-            img = jpeg(img, jpeg_quality)
+    def __call__(self, img: np.ndarray) -> np.ndarray:
+        if self.scale is not None and self.scale != 1.0:
+            img = resize(img, self.scale)
+        if self.jpeg_quality is not None:
+            img = jpeg(img, self.jpeg_quality)
         return img
 
-    return _t
+
+def build(jpeg_quality: int | None = None, scale: float | None = None) -> WhatsApp | None:
+    """Arma la transformación, o None si no hay nada que hacer."""
+    if jpeg_quality is None and scale is None:
+        return None
+    return WhatsApp(jpeg_quality, scale)

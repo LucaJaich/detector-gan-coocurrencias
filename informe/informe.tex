@@ -15,6 +15,10 @@
 \newcommand{\pendiente}[1]{\textcolor{red}{[PENDIENTE: #1]}}
 \newcommand{\falta}{\textcolor{red}{falta}}
 
+% Tablas generadas por experimentos/tablas_informe.py a partir de resultados/ (no se escriben a mano)
+\newcommand{\tablagenerada}[1]{\IfFileExists{tablas/#1.tex}{\input{tablas/#1.tex}}%
+  {\pendiente{correr \texttt{python experimentos/tablas\_informe.py}}}}
+
 \title{¿Real o generada? Detección de imágenes de GAN con matrices de co-ocurrencia\\[0.3em]
 \large Trabajo Práctico Final · Reconocimiento de Elementos Visuales 2026}
 \author{Luca Jaichenco}
@@ -165,10 +169,13 @@ notebook) que se instala siguiendo el README del repositorio. La matriz de co-oc
 calculamos nosotros con NumPy, sin librerías de textura: para cada canal codificamos cada par de
 vecinos $(i,j)$ como un único índice $256\,i+j$ y contamos con \texttt{bincount}. La CNN y el
 entrenamiento están en PyTorch; de scikit-learn usamos la SVM y las métricas, y de Pillow la
-lectura de imágenes y la recompresión JPEG y el achicado con los que simulamos WhatsApp. Hay un
-script por tarea: descargar los datos, entrenar la CNN, entrenar la SVM, evaluar (opcionalmente
-recomprimiendo y achicando las imágenes de prueba) y predecir sobre una foto suelta. Todas las
-tablas y figuras de este informe salen de esos scripts.
+lectura de imágenes y la recompresión JPEG y el achicado con los que simulamos WhatsApp. El
+repositorio tiene tres partes: el paquete \texttt{gandetect} con el método (co-ocurrencia, CNN,
+entrenamiento, evaluación y armado de los datasets); \texttt{scripts/}, con una herramienta de línea
+de comandos por tarea (descargar los datos, entrenar la CNN o la SVM, evaluar opcionalmente
+recomprimiendo y achicando las imágenes de prueba, y predecir sobre una foto suelta); y
+\texttt{experimentos/}, con un script por experimento de este informe que fija su configuración y
+genera sus resultados. Todas las tablas y figuras de este informe salen de esos experimentos.
 
 \paragraph{Decisiones que el paper no especifica.} El paper describe el método en pocas líneas,
 así que varias decisiones las tomamos nosotros (cuadro~\ref{tab:decisiones}). Las registramos con
@@ -230,8 +237,7 @@ rubio el patrón de tablero de ajedrez del upsampling (sección~\ref{sec:paper})
   \includegraphics[width=\linewidth]{figs/stargan_grilla.png}
   \caption{Réplica con StarGAN. En cada fila, la cara real de CelebA (izquierda) y sus 9
   versiones generadas. En el pelo rubio (columnas 3 y 9) se ve el artefacto de tablero de
-  ajedrez del upsampling. Generada con \texttt{python3 -m gandetect.stargan\_generator}
-  (\texttt{resultados/stargan\_ejemplos.png}).}
+  ajedrez del upsampling. Generada por \texttt{experimentos/01\_replica\_stargan.py}.}
   \label{fig:stargan}
 \end{figure}
 
@@ -240,7 +246,7 @@ En el conjunto de prueba (501 reales y 4.509 generadas) obtenemos 96{,}9\% de ac
 mismas condiciones que el paper llegamos a 2{,}5 puntos de su número, sin su código. Pero la
 accuracy esconde algo importante: como 9 de cada 10 imágenes son
 generadas, un clasificador que diga siempre ``generada'' ya acierta 90\%. Mirando cada clase por
-separado, el modelo detecta 99{,}3\% de las generadas pero marca como generadas 24{,}5\% de las
+separado, el modelo detecta 99{,}3\% de las generadas pero marca como generadas 24{,}6\% de las
 reales (123 de 501), y la accuracy balanceada (el promedio de los aciertos en cada clase) es
 87{,}4\%. El paper solo reporta accuracy, así que no sabemos si su modelo tiene el mismo
 problema.
@@ -253,16 +259,7 @@ formato (cuadro~\ref{tab:stargan}).
 
 \begin{table}[h]
 \centering\small
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-Formato (reales / generadas) & Accuracy & AUC & Generadas detectadas & Reales marcadas & Acc.\ balanceada \\
-\midrule
-JPEG 95 / PNG    & 96{,}9\%  & 0{,}971 & 99{,}3\%  & 24{,}5\% & 87{,}4\% \\
-JPEG 95 / JPEG 95 & 94{,}1\% & 0{,}867 & 99{,}1\% & 51{,}1\% & 74{,}0\% \\
-\midrule
-Paper (formato no informado) & 99{,}37\% & -- & -- & -- & -- \\
-\bottomrule
-\end{tabular}
+\tablagenerada{stargan}
 \caption{Réplica en StarGAN (prueba: 501 reales y 4.509 generadas). ``Reales marcadas'' es la
 tasa de fotos reales clasificadas como generadas.}
 \label{tab:stargan}
@@ -289,7 +286,7 @@ que le importa al diario.
   de accuracy convive con una de cada cuatro caras reales marcadas como falsas.
   \item \textbf{La diferencia de formato.} Las reales de CelebA se distribuyen en JPEG y las
   generadas salen del generador sin comprimir. El paper no dice en qué formato guardó cada clase.
-  En nuestra réplica, igualar el formato duplica las reales marcadas (de 24{,}5\% a 51{,}1\%) y baja
+  En nuestra réplica, igualar el formato duplica las reales marcadas (de 24{,}6\% a 51{,}1\%) y baja
   la AUC de 0{,}971 a 0{,}867 (cuadro~\ref{tab:stargan}).
   \item \textbf{Sus propios números apuntan a la compresión.} En su comparación por categoría de
   CycleGAN, las dos únicas categorías donde el método anda mal son \emph{facades} (80{,}63\%) y
@@ -355,27 +352,11 @@ paper no informa quedan vacías; lo que todavía nos falta medir está en rojo.
 \begin{table}[h]
 \centering\footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}llcccccc@{}}
-\toprule
-Dataset & Formato & Gen.\,:\,real & Acc.\ val. & Acc.\ prueba & AUC & Reales marc. & Acc.\ bal. \\
-\midrule
-\multicolumn{8}{@{}l}{\emph{Paper}} \\
-CycleGAN & ? & 1\,:\,1 & 99{,}40\% & 99{,}71\% & -- & -- & -- \\
-StarGAN  & ? & 9\,:\,1 & 99{,}39\% & 99{,}37\% & -- & -- & -- \\
-\midrule
-\multicolumn{8}{@{}l}{\emph{Nuestra réplica (CNN)}} \\
-StarGAN & JPEG/PNG & 9\,:\,1 & 96{,}9\% & 96{,}9\% & 0{,}971 & 24{,}5\% & 87{,}4\% \\
-StarGAN & JPEG/JPEG & 9\,:\,1 & \falta & 94{,}1\% & 0{,}867 & 51{,}1\% & 74{,}0\% \\
-\midrule
-\multicolumn{8}{@{}l}{\emph{140k Real and Fake Faces}} \\
-CNN, 20k img., sin reg. & JPEG/JPEG & 1\,:\,1 & 77{,}2\% & -- & -- & -- & -- \\
-CNN, 100k img., con reg. & JPEG/JPEG & 1\,:\,1 & 86{,}6\% & \falta & \falta & \falta & \falta \\
-SVM (base) & JPEG/JPEG & 1\,:\,1 & \falta & \falta & \falta & \falta & \falta \\
-\bottomrule
-\end{tabular}
+\tablagenerada{general}
 \caption{Todas las corridas, con umbral 0{,}5. Formato: el de las reales y el de las generadas (JPEG de calidad 95); ``?'' indica que el paper no lo informa. ``Reales marc.'' es la tasa de fotos reales
 clasificadas como generadas; ``Acc.\ bal.'' es el promedio de los aciertos en cada clase. La
-corrida de 20.000 imágenes no se evaluó en prueba porque la reemplazó la de 100.000.}
+corrida de 20.000 imágenes no se evaluó en prueba porque la reemplazó la de 100.000, y la SVM no
+tiene accuracy de validación porque se entrena una sola vez, sin elegir época.}
 \label{tab:general}
 \end{table}
 

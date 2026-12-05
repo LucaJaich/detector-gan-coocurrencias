@@ -24,6 +24,8 @@ def compute(y_true, prob, threshold: float = 0.5) -> dict:
         "tasa_falsos_positivos": float(fp / (fp + tn)) if fp + tn else float("nan"),
         # De las GENERADAS, qué fracción detectamos.
         "tasa_deteccion": float(tp / (tp + fn)) if tp + fn else float("nan"),
+        # Promedio de los aciertos en cada clase: no se infla cuando una clase es mayoría.
+        "accuracy_balanceada": float((tn / (tn + fp) + tp / (tp + fn)) / 2) if fp + tn and tp + fn else float("nan"),
         # Cuando decimos "falsa", qué fracción realmente lo es.
         "precision": float(tp / (tp + fp)) if tp + fp else float("nan"),
         "matriz_confusion": [[int(tn), int(fp)], [int(fn), int(tp)]],

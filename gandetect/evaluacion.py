@@ -1,0 +1,65 @@
+"""Evaluación de un modelo (CNN o SVM) en un split, con perturbaciones opcionales."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader
+
+from . import metrics, transforms
+from .cooccurrence import load_rgb
+from .data import CooccurrenceDataset, list_split, resolve_data_root
+from .detector import Detector
+
+
+def nombre_evaluacion(split: str = "test", jpeg: int | None = None, escala: float | None = None) -> str:
+    """Nombre de la carpeta de resultados: eval_test, eval_test_jpeg75_escala0.5, etc."""
+    return "eval_" + split + (f"_jpeg{jpeg}" if jpeg else "") + (f"_escala{escala}" if escala else "")
+
+
+def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
+            max_por_clase: int = 5000, jpeg: int | None = None, escala: float | None = None,
+            umbral: float = 0.5, salida: str | Path | None = None, batch: int = 64,
+            workers: int = 4, dispositivo: str = "auto", semilla: int = 0) -> dict:
+    """Evalúa `modelo` (.pt o .joblib) en un split de `datos`.
+
+    jpeg / escala: recomprimen y/o achican cada imagen antes de evaluar (simulan WhatsApp).
+    Guarda metricas.json, probabilidades.npy, matriz de confusión y curva ROC en `salida`
+    (por defecto, <carpeta del modelo>/eval_<split>[_jpegQ][_escalaS]) y devuelve las métricas.
+    """
+    root = resolve_data_root(datos)
+    items = list_split(root, split, max_por_clase or None, semilla)
+    tf = transforms.build(jpeg, escala)
+    det = Detector(modelo, dispositivo)
+
+    tag = nombre_evaluacion(split, jpeg, escala)
+    out = Path(salida) if salida else Path(modelo).parent / tag
+    out.mkdir(parents=True, exist_ok=True)
+
+    y = np.array([lab for _, lab in items])
+    if det.kind == "cnn":
+        ds = CooccurrenceDataset(items, det.config["norm"], det.offset, tf)
+        dl = DataLoader(ds, batch_size=batch, num_workers=workers)
+        probs = []
+        with torch.no_grad():
+            for x, _ in dl:
+                probs.append(torch.sigmoid(det.model(x.to(det.device))).cpu().numpy())
+        prob = np.concatenate(probs)
+    else:
+        prob = np.array([det.predict_proba(tf(load_rgb(pth)) if tf else load_rgb(pth)) for pth, _ in items])
+
+    res = metrics.compute(y, prob, umbral)
+    res.update({"modelo": str(modelo), "datos": str(root), "split": split, "jpeg": jpeg, "escala": escala})
+    (out / "metricas.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
+    np.save(out / "probabilidades.npy", np.stack([y, prob], axis=1))
+    metrics.plot_confusion(res["matriz_confusion"], out / "matriz_confusion.png", tag)
+    if len(set(y)) == 2:
+        metrics.plot_roc(y, prob, out / "roc.png", tag)
+
+    print(f"{tag}: n={res['n']} | accuracy {res['accuracy']:.4f} | AUC {res['auc']:.4f} | "
+          f"reales marcadas como IA {res['tasa_falsos_positivos']:.4f} | "
+          f"generadas detectadas {res['tasa_deteccion']:.4f}")
+    print(f"Resultados en {out}")
+    return res
