@@ -67,12 +67,17 @@ def fila(*celdas: str) -> str:
 # --------------------------------------------------------------------------- lectura
 
 def mejor_val_acc(resultados: Path, corrida: str) -> float | None:
-    """La accuracy de validación del modelo guardado como mejor.pt (el máximo del historial)."""
+    """La accuracy de validación del modelo guardado como mejor.pt: el máximo del historial o, si
+    no está (los modelos bajados de la release no lo traen), la que guarda el propio mejor.pt."""
     path = resultados / corrida / "historial.csv"
-    if not path.exists():
-        return None
-    with open(path) as f:
-        return max(float(r["val_acc"]) for r in csv.DictReader(f))
+    if path.exists():
+        with open(path) as f:
+            return max(float(r["val_acc"]) for r in csv.DictReader(f))
+    modelo = resultados / corrida / "mejor.pt"
+    if modelo.exists():
+        import torch  # solo hace falta en este caso
+        return torch.load(modelo, map_location="cpu", weights_only=True).get("val_acc")
+    return None
 
 
 def metricas_test(resultados: Path, corrida: str, jpeg: int | None = None, escala: float | None = None) -> dict | None:
@@ -107,12 +112,13 @@ def tabla_stargan(resultados: Path) -> str:
 
 # (dataset, formato, generadas:reales, carpeta en resultados/, ¿se evalúa en test?)
 CORRIDAS_GENERAL = {
-    r"Nuestra réplica (CNN)": [
-        ("StarGAN", "JPEG/PNG", r"9\,:\,1", "cnn_stargan_png", True),
-        ("StarGAN", "JPEG/JPEG", r"9\,:\,1", "cnn_stargan_jpg", True),
+    r"Nuestra réplica en StarGAN": [
+        ("CNN", "JPEG/PNG", r"9\,:\,1", "cnn_stargan_png", True),
+        ("SVM (base)", "JPEG/PNG", r"9\,:\,1", "svm_stargan_png", True),
+        ("CNN", "JPEG/JPEG", r"9\,:\,1", "cnn_stargan_jpg", True),
+        ("SVM (base)", "JPEG/JPEG", r"9\,:\,1", "svm_stargan_jpg", True),
     ],
     r"140k Real and Fake Faces": [
-        ("CNN, 20k img., sin reg.", "JPEG/JPEG", r"1\,:\,1", "cnn", False),
         ("CNN, 100k img., con reg.", "JPEG/JPEG", r"1\,:\,1", "cnn_full", True),
         ("SVM (base)", "JPEG/JPEG", r"1\,:\,1", "svm", True),
     ],
@@ -132,7 +138,7 @@ def tabla_general(resultados: Path) -> str:
         lineas += [r"\midrule", rf"\multicolumn{{8}}{{@{{}}l}}{{\emph{{{grupo}}}}} \\"]
         for dataset, formato, ratio, corrida, en_test in corridas:
             # La SVM no tiene validación: se entrena una sola vez, sin elegir época.
-            val = NO_APLICA if corrida == "svm" else pct(mejor_val_acc(resultados, corrida))
+            val = NO_APLICA if corrida.startswith("svm") else pct(mejor_val_acc(resultados, corrida))
             test = celdas_test(metricas_test(resultados, corrida)) if en_test else [NO_APLICA] * 4
             lineas.append(fila(dataset, formato, ratio, val, *test))
     lineas += [r"\bottomrule", r"\end{tabular}"]

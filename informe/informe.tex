@@ -111,8 +111,12 @@ Para el resto del trabajo usamos \emph{140k Real and Fake Faces}: 70.000 caras r
 calidad 95. Al estar balanceado y con el mismo formato, el detector solo puede separar las clases
 por la huella del generador. Con 20.000 imágenes de entrenamiento el modelo sobreajusta (99\% en
 entrenamiento, 77{,}2\% en validación); con las 100.000 y regularización (\emph{dropout} y
-\emph{weight decay}) llega a 87{,}0\% en validación.
-\pendiente{resultados de prueba de la CNN y de la SVM, y figura de las matrices promedio}
+\emph{weight decay}) llega a 87{,}0\% en validación y 86{,}7\% en prueba (AUC 0{,}938), con 15{,}0\%
+de reales marcadas. La SVM se queda en 70{,}0\% (AUC 0{,}770): sin atajo de formato la CNN aporta
+mucho sobre un clasificador simple, igual que en StarGAN con las dos clases en JPEG (AUC 0{,}866
+contra 0{,}787). Con el atajo, en cambio, la SVM casi iguala a la CNN (0{,}961 contra 0{,}972):
+reconocer el formato no necesita una red.
+\pendiente{figura de las matrices promedio}
 
 Quedamos lejos del 99\%. Creemos que se debe a dos cosas: el JPEG, que borra parte de la huella
 (en la tabla de compresión del paper, JPEG 95 lo deja entre 74{,}5\% y 93{,}8\%), y que estas caras
@@ -124,7 +128,8 @@ probablemente se achicaron de $1024\times1024$ a $256\times256$, lo que promedia
 \tablagenerada{general}
 \caption{Resultados con umbral 0{,}5. Formato: el de las reales y el de las generadas. ``Reales
 marc.'': fotos reales clasificadas como generadas. ``Acc.\ bal.'': promedio de los aciertos en cada
-clase. La SVM no tiene validación porque no se elige época.}
+clase. La SVM no tiene validación porque no se elige época. La corrida de 140k sin
+regularización (77{,}2\% en validación) no se incluye porque la reemplazó la regularizada.}
 \label{tab:general}
 \end{table}
 
@@ -150,23 +155,22 @@ JPEG (calidad 95 a 50) o achicadas (al 75\% y al 50\%), que es lo que hace Whats
   \label{fig:whatsapp}
 \end{figure}
 
-El modelo de StarGAN con generadas en PNG pierde gran parte de su ventaja con la recompresión más
-leve: con JPEG 95, invisible a simple vista, detecta 73{,}1\% de las generadas en lugar de 99{,}2\%, y
-con JPEG 75, solo 27{,}7\%. Es la confirmación más directa del atajo: había aprendido que lo que no
-está en JPEG es generado, y por WhatsApp todo llega en JPEG. El modelo con las dos clases en JPEG
-aguanta JPEG 95, su propio formato, pero su AUC baja a 0{,}810 con JPEG 75, a 0{,}691 con JPEG 50 y
-a 0{,}756 achicando al 50\%. Las dos operaciones fallan distinto: la compresión empuja todo hacia
-``real'' (con JPEG 50 detecta 26{,}5\% de las generadas), y el achicado sube las reales marcadas,
-probablemente porque la interpolación crea correlaciones entre vecinos parecidas a las del
-upsampling. Para el diario, una foto generada que pasó por varias recompresiones tiene muchas más
-chances de pasar como real.
-\pendiente{repetir con el modelo de 140k Faces}
+En 140k Faces, el caso más parecido al del diario, el detector aguanta JPEG 95 (AUC 0{,}937), pero
+con JPEG 75 la AUC baja a 0{,}800 y detecta menos de la mitad de las generadas (49{,}0\%); con JPEG
+50, solo 10{,}8\%. Achicar al 50\% deja la AUC en 0{,}806 y la detección en 23{,}5\%, y achicada y en
+JPEG 75 detecta 8{,}7\%. Las reales marcadas también bajan (a 2{,}6\%): el modelo no da más falsas
+alarmas, sino que pasa a ver todo como real, porque la compresión y el remuestreo borran la huella
+que busca. El modelo de StarGAN con las dos clases en JPEG se degrada de forma parecida. El de
+generadas en PNG cae ya con JPEG 95, invisible a simple vista (detecta 73{,}1\% en lugar de 99{,}2\%),
+y con JPEG 75 detecta 27{,}7\%: es la confirmación más directa del atajo de formato, porque por
+WhatsApp todo llega en JPEG. Para el diario, una foto generada que llega recomprimida o achicada
+tiene muchas chances de pasar como real.
 
 % ---------------------------------------------------------------------------
 \section{¿Cuántas fotos reales marca como falsas?}\label{sec:fp}
 
-Con umbral 0{,}5, los modelos de StarGAN marcan como IA entre una de cada cuatro y una de cada dos
-fotos reales. El umbral se puede elegir al revés: fijar qué fracción de reales se acepta marcar,
+Con umbral 0{,}5 el detector marca como IA el 15{,}0\% de las fotos reales en 140k Faces, y entre una
+de cada cuatro y una de cada dos en StarGAN. El umbral se puede elegir al revés: fijar qué fracción de reales se acepta marcar,
 elegirlo con las reales de validación y medir en prueba cuántas generadas se siguen detectando
 (cuadro~\ref{tab:umbral}). Para traducirlo a lo que ve el editor, suponemos que 1 de cada 10 fotos
 que llegan es generada y calculamos qué fracción de las alertas son fotos reales.
@@ -181,13 +185,17 @@ las fotos de prueba achicadas al 50\% y en JPEG 75, con el mismo umbral.}
 \label{tab:umbral}
 \end{table}
 
-En el modelo sin atajo de formato, proteger a las fotos reales cuesta caro: con 5\% de reales
-marcadas detecta solo una de cada cuatro generadas (25{,}4\%), y con 1\%, el 6\%. Las reales no
-se concentran cerca de 0: una de cada cuatro recibe una probabilidad mayor a 0{,}9. Aun así, la
-mitad de las alertas (53\%) serían fotos reales. Además, el umbral no se mantiene con fotos tipo
-WhatsApp: las reales marcadas pasan de 3{,}2\% a 15{,}6\%. Habría que calibrarlo con fotos que
-pasaron por el mismo camino que las que se van a analizar.
-\pendiente{repetir con el modelo de 140k Faces}
+Proteger a las fotos reales cuesta caro. En 140k Faces, bajar las reales marcadas a 5\% exige un
+umbral de 0{,}928 y la detección cae de 88{,}4\% a 67{,}6\%; con 1\%, a 33{,}8\%. Aun así, si 1 de cada
+10 fotos es generada, el 40\% de las alertas serían fotos reales con 5\%, y el 22\% con 1\%. En
+StarGAN con las dos clases en JPEG es peor: las reales no se concentran cerca de 0 (una de cada
+cuatro recibe más de 0{,}9), y con 5\% de reales marcadas detecta solo 25{,}4\%.
+
+Además, el umbral depende de cómo llegan las fotos. En 140k Faces, con fotos tipo WhatsApp, el
+umbral elegido con fotos limpias casi no marca reales (0{,}7\%), pero tampoco detecta generadas
+(3{,}2\%). En StarGAN pasa lo contrario: las reales marcadas suben de 3{,}2\% a 15{,}6\%. En los dos
+casos habría que calibrar el umbral con fotos que pasaron por el mismo camino que las que se van
+a analizar.
 
 % ---------------------------------------------------------------------------
 \section{¿Se puede detectar mejor?}\label{sec:mejoras}

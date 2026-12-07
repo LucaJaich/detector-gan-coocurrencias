@@ -363,3 +363,40 @@ GPU, y al guardar a 8 bits algunos píxeles redondean distinto:
 
 El informe pasa a usar los números locales, porque sus tablas salen de estos resultados y los
 experimentos 3 y 4 usan estos mismos datos. Ninguna conclusión cambia.
+
+## 2026-12-07 · 140k Faces en prueba, SVM en StarGAN, y WhatsApp y umbral con 140k
+
+Corrido en una PC con RTX 5060 Ti (16 GB), con el modelo de la corrida 2 bajado de la release y el
+dataset bajado con `kagglehub`. Diagnóstico de compresión en train, valid y test: las dos clases en
+JPEG 95 y 256x256 en los tres splits. Comparando los hashes de las 140.000 imágenes, no hay ninguna
+repetida entre train, valid y test.
+
+**Prueba (5.000 por clase), umbral 0,5:**
+
+| Modelo | Accuracy | AUC | Reales marcadas | Generadas detectadas |
+|---|---|---|---|---|
+| CNN corrida 2 | 86,7% | 0,938 | 15,0% | 88,4% |
+| SVM (32x32, 3.000 por clase) | 70,0% | 0,770 | 28,1% | 68,0% |
+
+La CNN generaliza: 87,0% en validación, 86,7% en prueba (87,1% con otra muestra de prueba).
+
+**SVM en StarGAN** (`01_replica_stargan.py` ahora la entrena; 999 reales y 3.000 generadas):
+
+| Variante | CNN AUC | SVM AUC | SVM reales marcadas |
+|---|---|---|---|
+| JPEG/PNG | 0,972 | 0,961 | 20,0% |
+| JPEG/JPEG | 0,866 | 0,787 | 65,7% |
+
+Con el atajo de formato la SVM casi iguala a la CNN; sin él, la CNN aporta (igual que en 140k).
+
+**WhatsApp con 140k:** JPEG 95 no cambia nada (AUC 0,937); JPEG 85/75/50 dan AUC 0,881/0,800/0,617
+y detectan 72,8/49,0/10,8% de las generadas. Achicar al 75/50% da AUC 0,854/0,806 y detecta 61,3/23,5%.
+Achicada al 50% + JPEG 75: AUC 0,645, detecta 8,7%. Las reales marcadas también bajan (15,0% → 2,6%):
+el modelo pasa a ver todo como real. En StarGAN, en cambio, el achicado subía las reales marcadas.
+
+**Umbral con 140k:** 5% de reales en validación → umbral 0,928, prueba 4,9% reales / 67,6%
+detectadas (40% de alertas falsas con 1 de cada 10 generadas); 1% → 0,995, 1,1% / 33,8% (22%).
+Con fotos tipo WhatsApp y el umbral del 5%: 0,7% reales / 3,2% detectadas.
+
+La fila de la corrida 1 (sin regularización) sale del cuadro general: su modelo no está en la
+release y la reemplazó la corrida 2. Su 77,2% de validación queda en el texto.

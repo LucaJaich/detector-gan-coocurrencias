@@ -12,7 +12,9 @@ Pasos (cada uno se saltea si su resultado ya existe, salvo con --rehacer):
      y las dos clases en JPEG 95.
   4. Entrena la CNN en cada una con la configuración del paper (todas las imágenes, 50 épocas,
      lotes de 40), con corte temprano a las 5 épocas sin mejora en la pérdida de validación.
-  5. Evalúa cada modelo en test y regenera las tablas del informe.
+  5. Evalúa cada modelo en test.
+  6. Línea de base: entrena y evalúa una SVM en cada versión (CPU, minutos).
+  7. Regenera las tablas del informe.
 
 Uso (desde la raíz del repo):
     python experimentos/01_replica_stargan.py
@@ -28,12 +30,15 @@ from gandetect.entrenamiento import ConfigCNN, entrenar_cnn
 from gandetect.evaluacion import evaluar, nombre_evaluacion
 from gandetect.rutas import DATOS, INFORME, RESULTADOS
 from gandetect.stargan_generator import grilla_ejemplos
+from gandetect.svm import entrenar_svm
 
-# Variante -> (formato de las generadas, carpeta del dataset, carpeta de resultados).
+# Variante -> (formato de las generadas, carpeta del dataset, resultados de la CNN, de la SVM).
 # Las reales siempre van en JPEG 95: CelebA ya viene en JPEG desde el origen.
 VARIANTES = {
-    "reales JPEG 95 / generadas PNG": ("png", DATOS / "stargan", RESULTADOS / "cnn_stargan_png"),
-    "las dos en JPEG 95": ("jpg", DATOS / "stargan_jpg", RESULTADOS / "cnn_stargan_jpg"),
+    "reales JPEG 95 / generadas PNG": ("png", DATOS / "stargan", RESULTADOS / "cnn_stargan_png",
+                                       RESULTADOS / "svm_stargan_png"),
+    "las dos en JPEG 95": ("jpg", DATOS / "stargan_jpg", RESULTADOS / "cnn_stargan_jpg",
+                           RESULTADOS / "svm_stargan_jpg"),
 }
 
 
@@ -50,7 +55,7 @@ def main():
     if args.rehacer or not grilla.exists():
         grilla_ejemplos(descargas, grilla, n_caras=3, dispositivo=args.dispositivo)
 
-    for nombre, (formato_falsa, datos, salida) in VARIANTES.items():
+    for nombre, (formato_falsa, datos, salida, salida_svm) in VARIANTES.items():
         print(f"\n=== {nombre} ===")
         if not datos.exists():
             preparar_stargan(descargas, datos, formato_real="jpg", formato_falsa=formato_falsa,
@@ -61,6 +66,11 @@ def main():
                                    dispositivo=args.dispositivo))
         if args.rehacer or not (salida / nombre_evaluacion("test") / "metricas.json").exists():
             evaluar(salida / "mejor.pt", datos=str(datos), workers=args.workers, dispositivo=args.dispositivo)
+        # Línea de base: la misma SVM que en 140k (hasta 3.000 imágenes por clase), en CPU.
+        if args.rehacer or not (salida_svm / "svm.joblib").exists():
+            entrenar_svm(datos=str(datos), salida=salida_svm)
+        if args.rehacer or not (salida_svm / nombre_evaluacion("test") / "metricas.json").exists():
+            evaluar(salida_svm / "svm.joblib", datos=str(datos))
 
     tablas_informe.main([])
 
