@@ -34,6 +34,20 @@ def compute(y_true, prob, threshold: float = 0.5) -> dict:
     return out
 
 
+def umbral_para_tasa_fp(y_true, prob, tasa: float) -> float:
+    """El umbral más bajo con el que, como mucho, una fracción `tasa` de las reales queda marcada.
+
+    Se calcula con las reales de validación y después se aplica a prueba: así el umbral no
+    se elige mirando las imágenes con las que se informa el resultado.
+    """
+    reales = np.sort(np.asarray(prob, dtype=float)[np.asarray(y_true) == 0])[::-1]
+    k = int(np.floor(tasa * len(reales)))  # cuántas reales se permite marcar
+    if k >= len(reales):
+        return 0.0
+    # Apenas por encima de la (k+1)-ésima probabilidad más alta: quedan marcadas como mucho k.
+    return float(np.nextafter(reales[k], np.inf))
+
+
 def plot_confusion(cm, path: Path, title: str = "") -> None:
     cm = np.asarray(cm)
     fig, ax = plt.subplots(figsize=(4, 4))

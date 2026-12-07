@@ -1,5 +1,5 @@
-"""Experimento 1: réplica del paper en StarGAN (informe, sección "Validación: réplica con los datos
-del paper": cuadro tab:stargan y figura fig:stargan).
+"""Experimento 1: réplica del paper en StarGAN (informe, sección "Réplica en StarGAN":
+cuadro tab:general y figura fig:stargan).
 
 Preguntas:
   - En las condiciones del paper, ¿nuestra implementación llega a su 99,37%?

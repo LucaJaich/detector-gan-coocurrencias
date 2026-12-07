@@ -1,7 +1,8 @@
 """Prueba de humo: verifica que la instalación funciona, sin bajar ningún dataset.
 
 Arma un dataset sintético chico en datos/sintetico/ y corre todo el flujo con los scripts
-(entrenar 2 épocas, evaluar con y sin perturbaciones, SVM, predecir, diagnóstico y tablas).
+(entrenar 2 épocas, evaluar con y sin perturbaciones, SVM, predecir, diagnóstico, los
+experimentos de WhatsApp y de umbral sobre el modelo sintético, y las tablas).
 Los números NO significan nada: solo sirve para ver que en una máquina nueva todo corre
 de punta a punta (1 o 2 minutos en CPU).
 
@@ -69,13 +70,21 @@ def test_flujo_completo():
     run("scripts/predecir.py", str(DATOS_SINT / "test" / "real" / "0000.png"),
         str(DATOS_SINT / "test" / "fake" / "0000.png"), "--modelo", svm)
     run("scripts/diagnostico_jpeg.py", "--datos", data, "--n", "10", "--salida", str(OUT / "diagnostico.json"))
+    run("experimentos/03_whatsapp.py", "--modelo", cnn, "--datos", data, "--workers", "2",
+        "--figura", str(OUT / "whatsapp.png"))
+    run("experimentos/04_umbral.py", "--modelo", cnn, "--datos", data, "--workers", "2",
+        "--figura", str(OUT / "umbral.png"))
     # Las corridas del sintético no son las del informe: las tablas salen con \falta, pero se generan.
     run("experimentos/tablas_informe.py", "--resultados", str(OUT), "--salida", str(OUT / "tablas"))
 
     assert (OUT / "cnn" / "eval_test" / "metricas.json").exists()
     assert (OUT / "cnn" / "eval_test_jpeg75_escala0.5" / "metricas.json").exists()
     assert (OUT / "svm" / "eval_test" / "metricas.json").exists()
-    assert (OUT / "tablas" / "general.tex").exists()
+    assert (OUT / "cnn" / "eval_test_jpeg50" / "metricas.json").exists()
+    assert (OUT / "cnn" / "umbral.json").exists()
+    assert (OUT / "whatsapp.png").exists() and (OUT / "umbral.png").exists()
+    for tabla in ("stargan", "general", "whatsapp", "umbral"):
+        assert (OUT / "tablas" / f"{tabla}.tex").exists()
 
 
 if __name__ == "__main__":

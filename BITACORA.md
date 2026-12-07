@@ -313,3 +313,53 @@ Dos cosas que aparecieron al reorganizar:
   Ahora es una clase (`transforms.WhatsApp`). Afectaba justo a la evaluación tipo WhatsApp.
 - **Redondeo:** las reales marcadas como IA en StarGAN JPEG/PNG son 123 de 501 = 24,55%, que
   redondeado a un decimal da 24,6% (el informe decía 24,5%).
+
+## 2026-12-07 · Modelos publicados y experimentos de WhatsApp y umbral
+
+**Modelos en la release.** Luca subió tres modelos a la release `models` del repositorio:
+`cnn_startgan_png.pt` (corrida 3; el nombre tiene una errata), `cnn_stargan_jpg.pt` (corrida 4) y
+`cnn_stylegan.pt` (corrida 2, 140k Faces). `scripts/descargar_modelos.py` los baja a
+`resultados/<corrida>/mejor.pt`. Lo que guardan los checkpoints:
+
+| Modelo | Época elegida | Acc. validación |
+|---|---|---|
+| corrida 3 (StarGAN JPEG/PNG) | 12 | 96,9% |
+| corrida 4 (StarGAN JPEG/JPEG) | 7 | 93,6% |
+| corrida 2 (140k) | 10 | **87,0%** |
+
+La corrida 2 había quedado anotada como parcial (86,6% en la época 9); terminó con 87,0% en la
+época 10. La release no trae `historial.csv` ni `metricas.json`, así que la columna de validación
+del cuadro general sigue saliendo como "falta" hasta tenerlos.
+
+Como los modelos ahora se bajan de internet, `load_cnn` los carga con `weights_only=True`: solo
+tensores y tipos simples, sin ejecutar código del archivo. Los tres checkpoints cargan así.
+
+**Experimento 3, WhatsApp (`experimentos/03_whatsapp.py`).** Sin reentrenar, cada modelo se prueba
+en su conjunto de prueba con las imágenes recomprimidas en JPEG 95/85/75/50, achicadas al 75% y
+al 50%, y achicadas al 50% + JPEG 75. Escribe `informe/figs/whatsapp.png` y el cuadro
+`tab:whatsapp` (AUC y accuracy balanceada).
+
+**Experimento 4, umbral (`experimentos/04_umbral.py`).** El umbral se elige con las reales de
+validación para que, como mucho, 10%, 5% o 1% queden marcadas como IA, y se mide en prueba (limpia
+y tipo WhatsApp). También informa "alertas falsas": de las fotos marcadas, qué fracción es real,
+**suponiendo** que 1 de cada 10 fotos que llegan es generada (supuesto nuestro, no del diario).
+Escribe `resultados/<corrida>/umbral.json`, `informe/figs/umbral.png` y el cuadro `tab:umbral`.
+
+Los dos se pueden correr sin token de Kaggle con `--modelos stargan_jpg stargan_png`.
+
+**StarGAN reconstruido en otra máquina (CPU).** Para correr los experimentos 3 y 4 sin el servidor,
+`01_replica_stargan.py` volvió a armar los dos datasets StarGAN y evaluó los modelos de la release.
+Las reales salen idénticas (mismas semillas): 123 y 256 de 501 marcadas, como antes. Las generadas
+difieren en unas pocas imágenes, probablemente porque acá se generaron en CPU y en el servidor en
+GPU, y al guardar a 8 bits algunos píxeles redondean distinto:
+
+| Prueba | JPEG/PNG servidor | JPEG/PNG local | JPEG/JPEG servidor | JPEG/JPEG local |
+|---|---|---|---|---|
+| Accuracy | 96,93% | 96,83% | 94,09% | 94,13% |
+| AUC | 0,971 | 0,972 | 0,867 | 0,866 |
+| Generadas detectadas | 99,31% | 99,20% | 99,11% | 99,16% |
+| Reales marcadas | 24,55% | 24,55% | 51,10% | 51,10% |
+| Acc. balanceada | 87,4% | 87,3% | 74,0% | 74,0% |
+
+El informe pasa a usar los números locales, porque sus tablas salen de estos resultados y los
+experimentos 3 y 4 usan estos mismos datos. Ninguna conclusión cambia.

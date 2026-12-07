@@ -51,7 +51,8 @@ def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
         prob = np.array([det.predict_proba(tf(load_rgb(pth)) if tf else load_rgb(pth)) for pth, _ in items])
 
     res = metrics.compute(y, prob, umbral)
-    res.update({"modelo": str(modelo), "datos": str(root), "split": split, "jpeg": jpeg, "escala": escala})
+    res.update({"modelo": str(modelo), "datos": str(root), "split": split, "jpeg": jpeg, "escala": escala,
+                "max_por_clase": max_por_clase})
     (out / "metricas.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
     np.save(out / "probabilidades.npy", np.stack([y, prob], axis=1))
     metrics.plot_confusion(res["matriz_confusion"], out / "matriz_confusion.png", tag)
@@ -63,3 +64,18 @@ def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
           f"generadas detectadas {res['tasa_deteccion']:.4f}")
     print(f"Resultados en {out}")
     return res
+
+
+def cargar_o_evaluar(modelo: str | Path, rehacer: bool = False, **kwargs) -> tuple[dict, np.ndarray, np.ndarray]:
+    """Como `evaluar`, pero si esa evaluación ya está en disco la lee en lugar de repetirla.
+
+    Devuelve (métricas, etiquetas, probabilidades). Los experimentos la usan para no volver a
+    pasar miles de imágenes por el modelo cada vez que se regenera una tabla o una figura.
+    """
+    out = kwargs.get("salida") or Path(modelo).parent / nombre_evaluacion(
+        kwargs.get("split", "test"), kwargs.get("jpeg"), kwargs.get("escala"))
+    out = Path(out)
+    if rehacer or not (out / "probabilidades.npy").exists():
+        evaluar(modelo, **kwargs)
+    yp = np.load(out / "probabilidades.npy")
+    return json.loads((out / "metricas.json").read_text()), yp[:, 0].astype(int), yp[:, 1]

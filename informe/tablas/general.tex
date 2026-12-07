@@ -1,0 +1,19 @@
+% Generado por experimentos/tablas_informe.py a partir de resultados/. No editar a mano.
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Dataset & Formato & Gen.\,:\,real & Acc.\ val. & Acc.\ prueba & AUC & Reales marc. & Acc.\ bal. \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Paper}} \\
+CycleGAN & ? & 1\,:\,1 & 99{,}40\% & 99{,}71\% & -- & -- & -- \\
+StarGAN & ? & 9\,:\,1 & 99{,}39\% & 99{,}37\% & -- & -- & -- \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Nuestra réplica (CNN)}} \\
+StarGAN & JPEG/PNG & 9\,:\,1 & \falta & 96{,}8\% & 0{,}972 & 24{,}6\% & 87{,}3\% \\
+StarGAN & JPEG/JPEG & 9\,:\,1 & \falta & 94{,}1\% & 0{,}866 & 51{,}1\% & 74{,}0\% \\
+\midrule
+\multicolumn{8}{@{}l}{\emph{140k Real and Fake Faces}} \\
+CNN, 20k img., sin reg. & JPEG/JPEG & 1\,:\,1 & \falta & -- & -- & -- & -- \\
+CNN, 100k img., con reg. & JPEG/JPEG & 1\,:\,1 & \falta & \falta & \falta & \falta & \falta \\
+SVM (base) & JPEG/JPEG & 1\,:\,1 & -- & \falta & \falta & \falta & \falta \\
+\bottomrule
+\end{tabular}

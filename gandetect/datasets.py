@@ -18,7 +18,7 @@ import torch
 from PIL import Image
 
 from .model import pick_device
-from .rutas import DATOS
+from .rutas import DATOS, RESULTADOS
 from .stargan_generator import EDITS, generate, load_face, load_pretrained, stargan_test_split, target_labels
 
 DATASET_140K = "xhlulu/140k-real-and-fake-faces"
@@ -29,6 +29,14 @@ ARCHIVOS_STARGAN = {
     "celeba.zip": "https://www.dropbox.com/s/d1kjpkqklf0uw77/celeba.zip?dl=1",
     # Generador de StarGAN ya entrenado en CelebA con 5 atributos (197 MB).
     "celeba-128x128-5attributes.zip": "https://www.dropbox.com/s/7e966qq0nlxwte4/celeba-128x128-5attributes.zip?dl=1",
+}
+
+# Modelos ya entrenados (release "models" del repositorio): archivo publicado -> carpeta en resultados/.
+URL_MODELOS = "https://github.com/LucaJaich/detector-gan-coocurrencias/releases/download/models/"
+MODELOS_PUBLICADOS = {
+    "cnn_startgan_png.pt": "cnn_stargan_png",   # corrida 3 (el nombre publicado tiene una errata)
+    "cnn_stargan_jpg.pt": "cnn_stargan_jpg",    # corrida 4
+    "cnn_stylegan.pt": "cnn_full",              # corrida 2 (140k Faces)
 }
 
 
@@ -62,14 +70,14 @@ def descargar_140k() -> Path:
 
 def _download(url: str, dest: Path) -> None:
     if dest.exists():
-        print(f"{dest.name}: ya estaba, no lo bajo de nuevo")
+        print(f"{dest.parent.name}/{dest.name}: ya estaba, no lo bajo de nuevo")
         return
     tmp = dest.with_suffix(".part")  # si se corta a la mitad, no queda un zip roto con el nombre final
-    print(f"{dest.name}: bajando...", flush=True)
+    print(f"{dest.parent.name}/{dest.name}: bajando...", flush=True)
     with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
         shutil.copyfileobj(r, f, length=1 << 20)
     tmp.rename(dest)
-    print(f"{dest.name}: {dest.stat().st_size / 1e6:.0f} MB")
+    print(f"{dest.parent.name}/{dest.name}: {dest.stat().st_size / 1e6:.0f} MB")
 
 
 def descargar_stargan(destino: str | Path = DESCARGAS_STARGAN) -> Path:
@@ -162,3 +170,18 @@ def preparar_stargan(descargas: str | Path = DESCARGAS_STARGAN, salida: str | Pa
         print(f"{s:5s}: {c['real']} reales, {c['fake']} falsas")
     print(f"Listo en {out}")
     return out
+
+
+# --------------------------------------------------------------------------- modelos entrenados
+
+def descargar_modelos(destino: str | Path = RESULTADOS) -> list[Path]:
+    """Baja los modelos entrenados de la release del repositorio (unos 90 MB cada uno) y los deja
+    como <destino>/<corrida>/mejor.pt, donde los buscan los experimentos y los scripts.
+    Los que ya están no se vuelven a bajar."""
+    rutas = []
+    for archivo, corrida in MODELOS_PUBLICADOS.items():
+        dest = Path(destino) / corrida / "mejor.pt"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        _download(URL_MODELOS + archivo, dest)
+        rutas.append(dest)
+    return rutas

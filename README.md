@@ -89,16 +89,26 @@ regenera las tablas del informe (`informe/tablas/*.tex`). Si un resultado ya exi
 vuelve a calcular; `--rehacer` fuerza todo de nuevo.
 
 ```bash
-python experimentos/01_replica_stargan.py   # réplica en StarGAN (cuadro tab:stargan, figura fig:stargan)
+python experimentos/01_replica_stargan.py   # réplica en StarGAN (cuadro tab:general, figura fig:stargan)
 python experimentos/02_140k.py              # 140k Faces: CNN, CNN regularizada y SVM (cuadro tab:general)
+python experimentos/03_whatsapp.py          # fotos recomprimidas y achicadas (figura fig:whatsapp)
+python experimentos/04_umbral.py            # umbral según las reales marcadas (cuadro tab:umbral)
 python experimentos/tablas_informe.py       # solo regenerar las tablas a partir de resultados/
 ```
+
+Los experimentos 3 y 4 no entrenan: usan los modelos de las corridas anteriores. Si no están en
+`resultados/`, los bajan de la [release del repositorio](https://github.com/LucaJaich/detector-gan-coocurrencias/releases/tag/models)
+(unos 90 MB cada uno). Sin token de Kaggle se pueden correr solo con los modelos de StarGAN:
+`--modelos stargan_jpg stargan_png`.
 
 Para compilar el informe: `cd informe && pdflatex informe.tex`.
 
 ## Uso de las herramientas
 
 ```bash
+# Modelos ya entrenados (sin entrenar nada): quedan en resultados/<corrida>/mejor.pt
+python scripts/descargar_modelos.py
+
 # CNN del paper (GPU). Por defecto 10.000 imágenes por clase y tope de 8 GB de VRAM.
 python scripts/entrenar.py --epocas 50
 

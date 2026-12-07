@@ -1,0 +1,20 @@
+% Generado por experimentos/tablas_informe.py a partir de resultados/. No editar a mano.
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ &  &  & \multicolumn{3}{c}{Prueba} & \multicolumn{2}{c}{Tipo WhatsApp} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+Modelo & Criterio & Umbral & Reales marc. & Detectadas & Alertas falsas & Reales marc. & Detectadas \\
+\midrule
+140k Faces (StyleGAN) & 0,5 fijo & \falta & \falta & \falta & \falta & \falta & \falta \\
+ & 5\% en val. & \falta & \falta & \falta & \falta & \falta & \falta \\
+ & 1\% en val. & \falta & \falta & \falta & \falta & \falta & \falta \\
+\midrule
+StarGAN, JPEG/JPEG & 0,5 fijo & 0{,}5 & 51{,}1\% & 99{,}2\% & 82\% & 50{,}5\% & 83{,}0\% \\
+ & 5\% en val. & 0{,}9775 & 3{,}2\% & 25{,}4\% & 53\% & 15{,}6\% & 31{,}3\% \\
+ & 1\% en val. & 0{,}9935 & 1{,}0\% & 6{,}0\% & 60\% & 8{,}4\% & 15{,}9\% \\
+\midrule
+StarGAN, JPEG/PNG & 0,5 fijo & 0{,}5 & 24{,}6\% & 99{,}2\% & 69\% & 12{,}8\% & 26{,}3\% \\
+ & 5\% en val. & 0{,}9991 & 4{,}8\% & 81{,}1\% & 35\% & 5{,}0\% & 13{,}3\% \\
+ & 1\% en val. & $>$0{,}9999 & 0{,}8\% & 38{,}9\% & 16\% & 1{,}6\% & 6{,}8\% \\
+\bottomrule
+\end{tabular}

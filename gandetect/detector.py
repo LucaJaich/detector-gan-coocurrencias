@@ -16,7 +16,8 @@ def save_cnn(path: Path, model: CooccurrenceCNN, config: dict, **extra) -> None:
 
 
 def load_cnn(path: str | Path, device: torch.device) -> tuple[CooccurrenceCNN, dict]:
-    ckpt = torch.load(path, map_location=device, weights_only=False)
+    # weights_only: solo tensores y tipos simples; un .pt bajado de internet no puede ejecutar código.
+    ckpt = torch.load(path, map_location=device, weights_only=True)
     cfg = ckpt["config"]
     model = CooccurrenceCNN(dropout=cfg.get("dropout", 0.0)).to(device)
     model.load_state_dict(ckpt["state_dict"])
