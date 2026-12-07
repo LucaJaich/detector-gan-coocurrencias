@@ -45,14 +45,14 @@ def correr(modelos: dict[str, tuple[Path, Path | None]], max_por_clase: int = 50
             m, _, _ = cargar_o_evaluar(ruta, rehacer, datos=datos, split="test", max_por_clase=max_por_clase,
                                        jpeg=jpeg, escala=escala, workers=workers, dispositivo=dispositivo)
             resultados[nombre].append({"condicion": etiqueta, **m})
-            print(f"  {etiqueta:28s} AUC {m['auc']:.3f} | reales marcadas {m['tasa_falsos_positivos']:.3f} | "
-                  f"generadas detectadas {m['tasa_deteccion']:.3f}")
+            print(f"  {etiqueta:28s} AUC {m['auc']:.3f} | FPR {m['tasa_falsos_positivos']:.3f} | "
+                  f"recall {m['tasa_deteccion']:.3f} | precisión {m['precision']:.3f}")
     return resultados
 
 
 def figura(resultados: dict[str, list[dict]], salida: Path) -> None:
-    """Arriba la AUC (no depende del umbral); abajo, con umbral 0,5, generadas detectadas (línea llena)
-    y reales marcadas como IA (punteada). A la izquierda la curva de JPEG; a la derecha, la de achicado."""
+    """Arriba la AUC (no depende del umbral); abajo, con umbral 0,5, recall (línea llena) y FPR
+    (punteada). A la izquierda la curva de JPEG; a la derecha, la de achicado."""
     curvas = {
         "Recompresión JPEG": (["Original", "JPEG 95", "JPEG 85", "JPEG 75", "JPEG 50"],
                               ["orig.", "95", "85", "75", "50"], "Calidad JPEG"),
@@ -79,8 +79,8 @@ def figura(resultados: dict[str, list[dict]], salida: Path) -> None:
     axes[1, 0].set_ylabel("Tasa (umbral 0,5)")
     axes[1, 0].set_ylim(-0.03, 1.03)
     # Una sola leyenda (modelos y estilos de línea), arriba a la derecha, donde no tapa datos.
-    axes[0, 1].plot([], [], "k-", label="abajo: generadas detectadas")
-    axes[0, 1].plot([], [], "k--", label="abajo: reales marcadas como IA")
+    axes[0, 1].plot([], [], "k-", label="abajo: recall")
+    axes[0, 1].plot([], [], "k--", label="abajo: FPR")
     axes[0, 1].legend(fontsize=8, loc="lower left")
     fig.tight_layout()
     salida.parent.mkdir(parents=True, exist_ok=True)

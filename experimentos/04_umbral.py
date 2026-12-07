@@ -10,8 +10,9 @@ generadas se siguen detectando.
     mirando las imágenes con las que se mide.
   - Se mide también con las fotos de prueba achicadas al 50% y en JPEG 75 (como en el
     experimento 3), para ver si un umbral elegido con fotos limpias sigue valiendo.
-  - "Alertas falsas": de cada 100 fotos marcadas, cuántas son reales, suponiendo que 1 de cada 10
-    fotos que llegan es generada (configuracion.PREVALENCIA; es un supuesto nuestro).
+  - Métricas: FPR (fracción de reales marcadas como generadas), recall (fracción de generadas
+    detectadas) y precisión (fracción de las marcadas que son generadas). La precisión depende de
+    la proporción de generadas del conjunto: 50% en 140k Faces y 90% en StarGAN.
 
 Pasos (cada evaluación se saltea si ya está en resultados/, salvo con --rehacer):
   1. Baja los modelos y arma o baja los datasets que falten.
@@ -36,17 +37,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import tablas_informe
-from configuracion import MODELOS, PREVALENCIA, TASAS_FP, WHATSAPP, asegurar
+from configuracion import MODELOS, TASAS_FP, WHATSAPP, asegurar
 from gandetect import metrics
 from gandetect.evaluacion import cargar_o_evaluar
 from gandetect.rutas import INFORME
-
-
-def alertas_falsas(tasa_fp: float, tasa_deteccion: float, prevalencia: float = PREVALENCIA) -> float:
-    """De las fotos marcadas como IA, qué fracción es real, si una fracción `prevalencia` es generada."""
-    reales = tasa_fp * (1 - prevalencia)
-    marcadas = reales + tasa_deteccion * prevalencia
-    return reales / marcadas if marcadas else float("nan")
 
 
 def analizar(ruta: Path, datos, max_por_clase: int = 5000, workers: int = 4, dispositivo: str = "auto",
@@ -67,16 +61,15 @@ def analizar(ruta: Path, datos, max_por_clase: int = 5000, workers: int = 4, dis
         fila = {"tasa_objetivo": tasa, "umbral": umbral}
         for nombre, (y, p) in conjuntos.items():
             m = metrics.compute(y, p, umbral)
-            fila[nombre] = {"tasa_falsos_positivos": m["tasa_falsos_positivos"],
-                            "tasa_deteccion": m["tasa_deteccion"],
-                            "alertas_falsas": alertas_falsas(m["tasa_falsos_positivos"], m["tasa_deteccion"]),
+            fila[nombre] = {"fpr": m["tasa_falsos_positivos"], "recall": m["tasa_deteccion"],
+                            "precision": m["precision"],
                             "n_reales": int((y == 0).sum()), "n_generadas": int((y == 1).sum())}
         filas.append(fila)
-        print(f"  umbral {umbral:.4f} ({'0,5' if tasa is None else f'objetivo {tasa:.0%}'}): "
-              f"prueba {fila['prueba']['tasa_falsos_positivos']:.3f} reales marcadas / "
-              f"{fila['prueba']['tasa_deteccion']:.3f} detectadas | WhatsApp "
-              f"{fila['whatsapp']['tasa_falsos_positivos']:.3f} / {fila['whatsapp']['tasa_deteccion']:.3f}")
-    res = {"modelo": str(ruta), "prevalencia_supuesta": PREVALENCIA, "whatsapp": WHATSAPP, "umbrales": filas}
+        pr, wa = fila["prueba"], fila["whatsapp"]
+        print(f"  umbral {umbral:.4f} ({'0,5' if tasa is None else f'FPR objetivo {tasa:.0%}'}): "
+              f"prueba FPR {pr['fpr']:.3f} recall {pr['recall']:.3f} precisión {pr['precision']:.3f} | "
+              f"WhatsApp FPR {wa['fpr']:.3f} recall {wa['recall']:.3f} precisión {wa['precision']:.3f}")
+    res = {"modelo": str(ruta), "whatsapp": WHATSAPP, "umbrales": filas}
     salida = Path(ruta).parent / "umbral.json"
     salida.write_text(json.dumps(res, indent=2, ensure_ascii=False))
     print(f"  Resultados en {salida}")
@@ -95,7 +88,7 @@ def figura(resultados: dict[str, tuple[dict, tuple[np.ndarray, np.ndarray]]], sa
         ax.axvline(0.5, color="gray", linestyle=":", label="umbral 0,5")
         cinco = next((f for f in res["umbrales"] if f["tasa_objetivo"] == 0.05), None)
         if cinco:
-            ax.axvline(cinco["umbral"], color="black", linestyle="--", label="5% de reales marcadas")
+            ax.axvline(cinco["umbral"], color="black", linestyle="--", label="FPR 5% en validación")
         ax.set_title(nombre, fontsize=10)
         ax.set_xlabel("Probabilidad de IA")
     axes[0, 0].set_ylabel("Densidad (escala log.)")

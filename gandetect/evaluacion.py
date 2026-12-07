@@ -60,8 +60,8 @@ def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
         metrics.plot_roc(y, prob, out / "roc.png", tag)
 
     print(f"{tag}: n={res['n']} | accuracy {res['accuracy']:.4f} | AUC {res['auc']:.4f} | "
-          f"reales marcadas como IA {res['tasa_falsos_positivos']:.4f} | "
-          f"generadas detectadas {res['tasa_deteccion']:.4f}")
+          f"FPR {res['tasa_falsos_positivos']:.4f} | "
+          f"recall {res['tasa_deteccion']:.4f} | precisión {res['precision']:.4f}")
     print(f"Resultados en {out}")
     return res
 

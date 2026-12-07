@@ -1,20 +1,20 @@
 % Generado por experimentos/tablas_informe.py a partir de resultados/. No editar a mano.
-\begin{tabular}{@{}llcccccc@{}}
+\begin{tabular}{@{}llccccccc@{}}
 \toprule
-Dataset & Formato & Gen.\,:\,real & Acc.\ val. & Acc.\ prueba & AUC & Reales marc. & Acc.\ bal. \\
+Dataset & Formato & Gen.\,:\,real & Acc.\ val. & Acc.\ prueba & AUC & Precisión & Recall & FPR \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Paper}} \\
-CycleGAN & ? & 1\,:\,1 & 99{,}40\% & 99{,}71\% & -- & -- & -- \\
-StarGAN & ? & 9\,:\,1 & 99{,}39\% & 99{,}37\% & -- & -- & -- \\
+\multicolumn{9}{@{}l}{\emph{Paper}} \\
+CycleGAN & ? & 1\,:\,1 & 99{,}40\% & 99{,}71\% & -- & -- & -- & -- \\
+StarGAN & ? & 9\,:\,1 & 99{,}39\% & 99{,}37\% & -- & -- & -- & -- \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Nuestra réplica en StarGAN}} \\
-CNN & JPEG/PNG & 9\,:\,1 & 96{,}9\% & 96{,}8\% & 0{,}972 & 24{,}6\% & 87{,}3\% \\
-SVM (base) & JPEG/PNG & 9\,:\,1 & -- & 94{,}1\% & 0{,}961 & 20{,}0\% & 87{,}8\% \\
-CNN & JPEG/JPEG & 9\,:\,1 & 93{,}6\% & 94{,}1\% & 0{,}866 & 51{,}1\% & 74{,}0\% \\
-SVM (base) & JPEG/JPEG & 9\,:\,1 & -- & 88{,}0\% & 0{,}787 & 65{,}7\% & 64{,}2\% \\
+\multicolumn{9}{@{}l}{\emph{Nuestra réplica en StarGAN}} \\
+CNN & JPEG/PNG & 9\,:\,1 & 96{,}9\% & 96{,}8\% & 0{,}972 & 97{,}3\% & 99{,}2\% & 24{,}6\% \\
+SVM (base) & JPEG/PNG & 9\,:\,1 & -- & 94{,}1\% & 0{,}961 & 97{,}7\% & 95{,}7\% & 20{,}0\% \\
+CNN & JPEG/JPEG & 9\,:\,1 & 93{,}6\% & 94{,}1\% & 0{,}866 & 94{,}6\% & 99{,}2\% & 51{,}1\% \\
+SVM (base) & JPEG/JPEG & 9\,:\,1 & -- & 88{,}0\% & 0{,}787 & 92{,}8\% & 94{,}0\% & 65{,}7\% \\
 \midrule
-\multicolumn{8}{@{}l}{\emph{140k Real and Fake Faces}} \\
-CNN, 100k img., con reg. & JPEG/JPEG & 1\,:\,1 & 87{,}0\% & 86{,}7\% & 0{,}938 & 15{,}0\% & 86{,}7\% \\
-SVM (base) & JPEG/JPEG & 1\,:\,1 & -- & 70{,}0\% & 0{,}770 & 28{,}1\% & 70{,}0\% \\
+\multicolumn{9}{@{}l}{\emph{140k Real and Fake Faces}} \\
+CNN, 100k img., con reg. & JPEG/JPEG & 1\,:\,1 & 87{,}0\% & 86{,}7\% & 0{,}938 & 85{,}5\% & 88{,}4\% & 15{,}0\% \\
+SVM (base) & JPEG/JPEG & 1\,:\,1 & -- & 70{,}0\% & 0{,}770 & 70{,}8\% & 68{,}0\% & 28{,}1\% \\
 \bottomrule
 \end{tabular}

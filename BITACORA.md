@@ -400,3 +400,10 @@ Con fotos tipo WhatsApp y el umbral del 5%: 0,7% reales / 3,2% detectadas.
 
 La fila de la corrida 1 (sin regularización) sale del cuadro general: su modelo no está en la
 release y la reemplazó la corrida 2. Su 77,2% de validación queda en el texto.
+
+**Métricas con nombres clásicos.** Las tablas, la figura de WhatsApp y el texto pasan a precisión,
+recall y FPR (clase positiva: generada), en lugar de "generadas detectadas" (= recall), "reales
+marcadas" (= FPR) y "alertas falsas" (= 1 − precisión con 1 de cada 10 generadas, que se sacó junto
+con ese supuesto). `umbral.json` guarda `fpr`, `recall` y `precision`. La precisión se informa con la
+proporción de cada conjunto de prueba (50% generadas en 140k, 90% en StarGAN); el texto aclara una
+vez cuánto bajaría con 1 de cada 10 (60% con FPR 5% en 140k).

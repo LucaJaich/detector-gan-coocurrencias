@@ -48,9 +48,6 @@ WHATSAPP = {"jpeg": 75, "escala": 0.5}
 
 # Fracción de reales que se acepta marcar como generadas al elegir el umbral (experimento 04).
 TASAS_FP = [0.10, 0.05, 0.01]
-# Supuesto para traducir tasas a "de cada 100 alertas, cuántas son fotos reales": 1 de cada 10
-# fotos que le llegan al diario es generada. Es un supuesto nuestro, no un dato del diario.
-PREVALENCIA = 0.10
 
 
 def asegurar(m: Modelo) -> None:

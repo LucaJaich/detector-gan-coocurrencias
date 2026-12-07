@@ -39,7 +39,7 @@ def pct(x: float | None, decimales: int = 1) -> str:
     """0.9693 -> 96{,}9\\% (coma decimal, como en el resto del informe)."""
     if x is None:
         return FALTA
-    if math.isnan(x):  # p. ej. alertas falsas cuando no se marcó ninguna foto
+    if math.isnan(x):  # p. ej. la precisión cuando no se marcó ninguna foto
         return NO_APLICA
     return f"{100 * x:.{decimales}f}".replace(".", "{,}") + r"\%"
 
@@ -85,11 +85,16 @@ def metricas_test(resultados: Path, corrida: str, jpeg: int | None = None, escal
     return json.loads(path.read_text()) if path.exists() else None
 
 
+# Clase positiva = generada. FPR = reales marcadas como generadas; recall = generadas detectadas.
+METRICAS_TEST = ["Accuracy", "AUC", "Precisión", "Recall", "FPR"]
+
+
 def celdas_test(m: dict | None) -> list[str]:
-    """Accuracy, AUC, reales marcadas como generadas y accuracy balanceada."""
+    """Las columnas de METRICAS_TEST."""
     if m is None:
-        return [FALTA] * 4
-    return [pct(m["accuracy"]), dec(m["auc"]), pct(m["tasa_falsos_positivos"]), pct(m["accuracy_balanceada"])]
+        return [FALTA] * len(METRICAS_TEST)
+    return [pct(m["accuracy"]), dec(m["auc"]), pct(m["precision"]), pct(m["tasa_deteccion"]),
+            pct(m["tasa_falsos_positivos"])]
 
 
 # --------------------------------------------------------------------------- cuadros
@@ -97,13 +102,9 @@ def celdas_test(m: dict | None) -> list[str]:
 def tabla_stargan(resultados: Path) -> str:
     """Cuadro tab:stargan: las dos variantes de formato de la réplica, contra el paper."""
     lineas = [r"\begin{tabular}{@{}lccccc@{}}", r"\toprule",
-              fila("Formato (reales / generadas)", "Accuracy", "AUC", "Generadas detectadas",
-                   "Reales marcadas", r"Acc.\ balanceada"),
-              r"\midrule"]
+              fila("Formato (reales / generadas)", *METRICAS_TEST), r"\midrule"]
     for formato, corrida in [("JPEG 95 / PNG", "cnn_stargan_png"), ("JPEG 95 / JPEG 95", "cnn_stargan_jpg")]:
-        m = metricas_test(resultados, corrida)
-        acc, auc, fp, bal = celdas_test(m)
-        lineas.append(fila(formato, acc, auc, pct(m["tasa_deteccion"]) if m else FALTA, fp, bal))
+        lineas.append(fila(formato, *celdas_test(metricas_test(resultados, corrida))))
     lineas += [r"\midrule",
                fila("Paper (formato no informado)", pct(PAPER["StarGAN"]["test"], 2), *[NO_APLICA] * 4),
                r"\bottomrule", r"\end{tabular}"]
@@ -127,19 +128,18 @@ CORRIDAS_GENERAL = {
 
 def tabla_general(resultados: Path) -> str:
     """Cuadro tab:general: todas las corridas juntas, con los números del paper."""
-    lineas = [r"\begin{tabular}{@{}llcccccc@{}}", r"\toprule",
-              fila("Dataset", "Formato", r"Gen.\,:\,real", r"Acc.\ val.", r"Acc.\ prueba", "AUC",
-                   "Reales marc.", r"Acc.\ bal."),
-              r"\midrule", r"\multicolumn{8}{@{}l}{\emph{Paper}} \\"]
+    lineas = [r"\begin{tabular}{@{}llccccccc@{}}", r"\toprule",
+              fila("Dataset", "Formato", r"Gen.\,:\,real", r"Acc.\ val.", r"Acc.\ prueba", *METRICAS_TEST[1:]),
+              r"\midrule", r"\multicolumn{9}{@{}l}{\emph{Paper}} \\"]
     for dataset, ratio in [("CycleGAN", r"1\,:\,1"), ("StarGAN", r"9\,:\,1")]:
         lineas.append(fila(dataset, "?", ratio, pct(PAPER[dataset]["val"], 2), pct(PAPER[dataset]["test"], 2),
-                           *[NO_APLICA] * 3))
+                           *[NO_APLICA] * (len(METRICAS_TEST) - 1)))
     for grupo, corridas in CORRIDAS_GENERAL.items():
-        lineas += [r"\midrule", rf"\multicolumn{{8}}{{@{{}}l}}{{\emph{{{grupo}}}}} \\"]
+        lineas += [r"\midrule", rf"\multicolumn{{9}}{{@{{}}l}}{{\emph{{{grupo}}}}} \\"]
         for dataset, formato, ratio, corrida, en_test in corridas:
             # La SVM no tiene validación: se entrena una sola vez, sin elegir época.
             val = NO_APLICA if corrida.startswith("svm") else pct(mejor_val_acc(resultados, corrida))
-            test = celdas_test(metricas_test(resultados, corrida)) if en_test else [NO_APLICA] * 4
+            test = celdas_test(metricas_test(resultados, corrida)) if en_test else [NO_APLICA] * len(METRICAS_TEST)
             lineas.append(fila(dataset, formato, ratio, val, *test))
     lineas += [r"\bottomrule", r"\end{tabular}"]
     return ENCABEZADO + "\n".join(lineas) + "\n"
@@ -167,31 +167,28 @@ def tabla_whatsapp(resultados: Path) -> str:
     return ENCABEZADO + "\n".join(lineas) + "\n"
 
 
-# Umbrales del experimento 4 que entran en el cuadro: None = 0,5; el resto, tasa objetivo de reales marcadas.
+# Umbrales del experimento 4 que entran en el cuadro: None = 0,5; el resto, FPR objetivo en validación.
 UMBRALES_TABLA = [None, 0.05, 0.01]
 
 
 def tabla_umbral(resultados: Path) -> str:
-    """Cuadro tab:umbral: reales marcadas y generadas detectadas según cómo se elige el umbral."""
-    lineas = [r"\begin{tabular}{@{}llcccccc@{}}", r"\toprule",
-              fila("", "", "", r"\multicolumn{3}{c}{Prueba}", r"\multicolumn{2}{c}{Tipo WhatsApp}"),
-              r"\cmidrule(lr){4-6}\cmidrule(lr){7-8}",
-              fila("Modelo", "Criterio", "Umbral", "Reales marc.", "Detectadas", "Alertas falsas",
-                   "Reales marc.", "Detectadas"), r"\midrule"]
+    """Cuadro tab:umbral: FPR, recall y precisión según cómo se elige el umbral."""
+    lineas = [r"\begin{tabular}{@{}llccccccc@{}}", r"\toprule",
+              fila("", "", "", r"\multicolumn{3}{c}{Prueba}", r"\multicolumn{3}{c}{Tipo WhatsApp}"),
+              r"\cmidrule(lr){4-6}\cmidrule(lr){7-9}",
+              fila("Modelo", "Umbral elegido", "Umbral", *["FPR", "Recall", "Precisión"] * 2), r"\midrule"]
     for k, m in enumerate(MODELOS.values()):
         path = resultados / m.corrida / "umbral.json"
         filas = {f["tasa_objetivo"]: f for f in json.loads(path.read_text())["umbrales"]} if path.exists() else {}
         for j, tasa in enumerate(UMBRALES_TABLA):
-            criterio = "0,5 fijo" if tasa is None else rf"{pct(tasa, 0)} en val."
+            criterio = "fijo" if tasa is None else rf"FPR {pct(tasa, 0)} en val."
             nombre = m.nombre if j == 0 else ""
             f = filas.get(tasa)
             if f is None:
-                lineas.append(fila(nombre, criterio, *[FALTA] * 6))
+                lineas.append(fila(nombre, criterio, *[FALTA] * 7))
                 continue
-            pr, wa = f["prueba"], f["whatsapp"]
             lineas.append(fila(nombre, criterio, umbral(f["umbral"]),
-                               pct(pr["tasa_falsos_positivos"]), pct(pr["tasa_deteccion"]), pct(pr["alertas_falsas"], 0),
-                               pct(wa["tasa_falsos_positivos"]), pct(wa["tasa_deteccion"])))
+                               *[pct(f[c][k]) for c in ("prueba", "whatsapp") for k in ("fpr", "recall", "precision")]))
         if k < len(MODELOS) - 1:
             lineas.append(r"\midrule")
     lineas += [r"\bottomrule", r"\end{tabular}"]
