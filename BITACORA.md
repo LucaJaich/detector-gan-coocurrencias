@@ -466,3 +466,23 @@ por 256² / cantidad de pares; la suma sobre la imagen da exactamente la suma so
 - Sobre la imagen: el cuarto central tiene el 25,0% de la importancia, igual que su área. Aporta lo
   que tiene textura y bordes (pelo, ojos, anteojos, barba); la piel y los fondos lisos casi no.
 - Falta la prueba causal (borrar bandas de la matriz y medir la caída de la AUC).
+
+## 2026-12-08 · SVM con features de la diagonal (exploratorio)
+
+`experimentos/07_svm_diagonal.py`. La saliencia muestra que la CNN decide por la diferencia j − i y, en
+segundo lugar, por el tono. En lugar de las celdas sueltas (la importancia está muy repartida: hacen
+falta ~9.000 celdas para cubrir el 50%), se resume cada matriz a lo largo de la diagonal, en log y
+estandarizado. Grilla: lineal (LinearSVC, C 0,01 a 10) y RBF (C 1 a 10.000, gamma 0,01 a 1 vez
+1/n.º de features), elegida por AUC en validación (2.000 por clase), entrenada con 3.000 por clase.
+Resultados en held-out (5.000 por clase), umbral 0 de la SVM:
+
+| Features | Mejor (validación) | AUC held-out | Accuracy | Recall | FPR |
+|---|---|---|---|---|---|
+| A (diferencias, 99) | rbf, C=100, gamma 0,001 | 0,712 | 66,3% | 78,5% | 45,9% |
+| B (banda x 8 tonos, 408) | rbf, C=100, gamma 0,00074 | 0,793 | 71,9% | 74,3% | 30,4% |
+| C (banda x 16 tonos, 816) | rbf, C=100, gamma 0,00012 | 0,805 | 72,5% | 75,3% | 30,3% |
+
+Referencia: SVM anterior (matriz 32x32, 3.072 features) AUC 0,770; CNN 0,938. La banda con el tono
+(C, 816 features) supera a la SVM anterior con un cuarto de las features, pero queda lejos de la CNN.
+La primera corrida se trabó con SVC(kernel="linear") y C alto; con LinearSVC tarda segundos. Las
+features quedan en resultados/svm_diagonal/features_*.npz.

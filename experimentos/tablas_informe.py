@@ -129,7 +129,7 @@ CORRIDAS_GENERAL = {
 def tabla_general(resultados: Path) -> str:
     """Cuadro tab:general: todas las corridas juntas, con los números del paper."""
     lineas = [r"\begin{tabular}{@{}llccccccc@{}}", r"\toprule",
-              fila("Dataset", "Formato", r"Gen.\,:\,real", r"Acc.\ val.", r"Acc.\ prueba", *METRICAS_TEST[1:]),
+              fila("Dataset", "Formato", r"Gen.\,:\,real", r"Acc.\ val.", r"Acc.\ held-out", *METRICAS_TEST[1:]),
               r"\midrule", r"\multicolumn{9}{@{}l}{\emph{Paper}} \\"]
     for dataset, ratio in [("CycleGAN", r"1\,:\,1"), ("StarGAN", r"9\,:\,1")]:
         lineas.append(fila(dataset, "?", ratio, pct(PAPER[dataset]["val"], 2), pct(PAPER[dataset]["test"], 2),
@@ -174,7 +174,7 @@ UMBRALES_TABLA = [None, 0.05, 0.01]
 def tabla_umbral(resultados: Path) -> str:
     """Cuadro tab:umbral: FPR, recall y precisión según cómo se elige el umbral."""
     lineas = [r"\begin{tabular}{@{}llccccccc@{}}", r"\toprule",
-              fila("", "", "", r"\multicolumn{3}{c}{Prueba}", r"\multicolumn{3}{c}{Tipo WhatsApp}"),
+              fila("", "", "", r"\multicolumn{3}{c}{Held-out}", r"\multicolumn{3}{c}{Tipo WhatsApp}"),
               r"\cmidrule(lr){4-6}\cmidrule(lr){7-9}",
               fila("Modelo", "Umbral elegido", "Umbral", *["FPR", "Recall", "Precisión"] * 2), r"\midrule"]
     for k, m in enumerate(MODELOS.values()):

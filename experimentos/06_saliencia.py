@@ -127,7 +127,7 @@ def main():
     dif = xm[1] - xm[0]
     vd = escala_simetrica(dif)
     paneles = [(gx[0], "RdBu_r", v, "Saliencia, reales"), (gx[1], "RdBu_r", v, "Saliencia, generadas"),
-               (dif, "PuOr_r", vd, "Matriz media: generadas − reales")]
+               (dif, "PuOr_r", vd, "Matriz de co-ocurrencia media:\ngeneradas − reales")]
     for ax, (m, cmap, vm, titulo) in zip(axes, paneles):
         im = ax.imshow(m, cmap=cmap, norm=SymLogNorm(linthresh=vm / 100, vmin=-vm, vmax=vm))
         ax.set_title(titulo)

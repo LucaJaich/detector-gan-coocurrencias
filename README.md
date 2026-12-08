@@ -95,6 +95,7 @@ python experimentos/03_whatsapp.py          # fotos recomprimidas y achicadas (f
 python experimentos/04_umbral.py            # umbral según las reales marcadas (cuadro tab:umbral)
 python experimentos/05_generadores_actuales.py  # caras de FLUX, SDXL y DALL-E 3 (cuadro tab:actuales)
 python experimentos/06_saliencia.py              # qué mira la CNN de 140k (figuras fig:sal_*)
+python experimentos/07_svm_diagonal.py           # SVM con features de la diagonal (exploratorio, no está en el informe)
 python experimentos/tablas_informe.py       # solo regenerar las tablas a partir de resultados/
 ```
 
