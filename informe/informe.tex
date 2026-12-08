@@ -313,14 +313,13 @@ La respuesta para \emph{La Lupa} tiene dos partes. Contra el generador con el qu
 método funciona: en 140k Faces, sin atajo de formato, la CNN separa las caras de StyleGAN con AUC
 0{,}938, y la saliencia muestra que usa una huella real entre píxeles vecinos. No llega al 99\% del
 paper, y parte de ese 99\% probablemente venga del formato: en StarGAN, con las dos clases en JPEG,
-el detector marca como generada la mitad de las caras reales. Fuera de ese terreno, en cambio, el
-detector que entrenamos no sirve.
+el detector marca como generada la mitad de las caras reales. 
 
 \emph{¿Sirve con los generadores de hoy?} No. Con caras de FLUX.1, SDXL y DALL-E 3 la AUC queda
 entre 0{,}17 y 0{,}44: el modelo las ve \emph{más} reales que las fotos reales. Es el resultado más
 claro del trabajo, aunque muestra que no transfiere un modelo entrenado con StyleGAN, no que el
-método no pueda aprender otros generadores. \emph{¿Aguanta WhatsApp?} A medias. La señal se debilita
-pero sobrevive a una compresión moderada (AUC 0{,}800 con JPEG 75 o achicada al 50\%); lo que se
+método no pueda aprender otros generadores. \emph{¿Aguanta WhatsApp?} No completamente, dado que la señal se debilita
+pero sobrevive a una compresión moderada (AUC 0{,}800 con JPEG 75 o achicada al 50\%). Lo que se
 rompe es el umbral, y con el fijo detecta 49{,}0\% de las generadas con JPEG 75 y 8{,}7\% achicada y
 recomprimida. Solo con compresión fuerte se acerca al azar. \emph{¿Cuántas reales marca?} Una de cada
 siete con umbral 0{,}5, pero se puede elegir: con una de cada veinte sigue detectando dos de cada tres
@@ -335,7 +334,7 @@ generadores actuales, calibrando el umbral con fotos que llegaron por el mismo c
 \section*{Uso de IA}
 
 Usamos asistentes de IA para programar y para redactar. En particular, los usamos para entender y explicar el código del repositorio, escribir y depurar scripts de
-evaluación y de figuras, y revisar la redacción de algunos párrafos, como el de la introducción.
+evaluación y de figuras, y revisar la redacción de algunos párrafos.
 Las decisiones de diseño de los experimentos y la interpretación de los resultados son nuestras.
 
 Para verificar lo generado nos apoyamos en tres cosas. Primero, ningún número del informe se
