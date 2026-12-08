@@ -407,3 +407,32 @@ marcadas" (= FPR) y "alertas falsas" (= 1 − precisión con 1 de cada 10 genera
 con ese supuesto). `umbral.json` guarda `fpr`, `recall` y `precision`. La precisión se informa con la
 proporción de cada conjunto de prueba (50% generadas en 140k, 90% en StarGAN); el texto aclara una
 vez cuánto bajaría con 1 de cada 10 (60% con FPR 5% en 140k).
+
+## 2026-12-07 · Experimento 5: generadores actuales (SFHQ-T2I)
+
+`experimentos/05_generadores_actuales.py`: el modelo de 140k (corrida 2), sin reentrenar, con caras
+de SFHQ-T2I (Kaggle, `selfishgene/sfhq-t2i-synthetic-faces-from-text-2-image-models`, versión 1):
+FLUX.1 pro/dev/schnell, SDXL y DALL-E 3, 1024x1024 en JPEG. El dataset entero son ~122.000 caras y
+~23 GB, así que `datasets.descargar_sfhq` baja archivos sueltos elegidos con el CSV de metadatos:
+cada generador se mezcla con semilla fija y se toman las primeras n (las muestras son anidadas),
+bajando en ronda para que un corte deje cantidades parejas.
+
+**Límite de Kaggle:** la API corta con error 429 (demasiados pedidos). Con 16 hilos cortó enseguida;
+con 4 hilos, versión fija del dataset (un pedido por archivo) y reintentos anduvo a ~0,7 caras/s
+hasta ~1.170 caras, y después Kaggle dejó de responder aun reintentando 8 veces. Se corrió con lo
+bajado: 233 a 236 caras por generador (se pidieron 300).
+
+Reales: las 5.000 de prueba de 140k. Umbral FPR 5%: el elegido en validación (0,928).
+
+| Generador | AUC tal cual | Recall 0,5 | Recall FPR 5% | AUC igualadas (256, JPEG 95) | Recall 0,5 | Recall FPR 5% |
+|---|---|---|---|---|---|---|
+| StyleGAN (referencia) | 0,938 | 88,4% | 67,6% | — | — | — |
+| FLUX.1 pro | 0,454 | 9,4% | 2,6% | 0,239 | 1,3% | 0,4% |
+| FLUX.1 dev | 0,204 | 3,4% | 0,9% | 0,164 | 0,9% | 0,4% |
+| FLUX.1 schnell | 0,257 | 3,8% | 0,9% | 0,308 | 4,7% | 1,7% |
+| SDXL | 0,436 | 18,9% | 5,6% | 0,381 | 6,0% | 1,3% |
+| DALL-E 3 | 0,443 | 11,9% | 3,0% | 0,285 | 3,0% | 0,4% |
+
+**Lectura:** no detecta ninguno. AUC < 0,5 en todos: les da menos probabilidad de ser generadas que a
+las fotos reales. Igualar tamaño y formato no ayuda, así que no es el formato: el modelo aprendió la
+huella de StyleGAN, no una de "imagen generada".

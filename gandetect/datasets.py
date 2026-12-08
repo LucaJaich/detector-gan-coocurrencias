@@ -23,6 +23,9 @@ from .stargan_generator import EDITS, generate, load_face, load_pretrained, star
 
 DATASET_140K = "xhlulu/140k-real-and-fake-faces"
 RUTA_140K = DATOS / "ruta_140k.txt"   # data.resolve_data_root la lee si no se pasa --datos
+# SFHQ-T2I: caras generadas a partir de texto con FLUX, SDXL y DALL-E 3 (1024x1024, JPEG).
+DATASET_SFHQ = "selfishgene/sfhq-t2i-synthetic-faces-from-text-2-image-models/versions/1"  # versión fija
+SFHQ = DATOS / "sfhq_t2i"
 DESCARGAS_STARGAN = DATOS / "stargan_descargas"
 ARCHIVOS_STARGAN = {
     # Caras de CelebA y su archivo de atributos, en la versión que publican los autores de StarGAN (1,4 GB).
@@ -185,3 +188,72 @@ def descargar_modelos(destino: str | Path = RESULTADOS) -> list[Path]:
         _download(URL_MODELOS + archivo, dest)
         rutas.append(dest)
     return rutas
+
+
+# --------------------------------------------------------------------------- SFHQ-T2I (generadores actuales)
+
+def descargar_sfhq(n_por_generador: int = 1000, destino: str | Path = SFHQ, semilla: int = 0,
+                   workers: int = 4) -> Path:
+    """Baja una muestra de SFHQ-T2I: `n_por_generador` caras al azar de cada generador (todas si
+    hay menos), a <destino>/<generador>/. El dataset entero son ~122.000 caras y ~23 GB, así que se
+    bajan los archivos sueltos que elige el CSV de metadatos. Necesita el token de Kaggle.
+    Lo que ya está bajado no se vuelve a bajar."""
+    import csv
+    import time
+    from collections import defaultdict
+    from concurrent.futures import ThreadPoolExecutor
+
+    import kagglehub
+
+    dest = Path(destino)
+    por_generador = defaultdict(list)
+    with open(kagglehub.dataset_download(DATASET_SFHQ, path="SFHQ_T2I_dataset.csv"), newline="") as f:
+        for fila in csv.DictReader(f):
+            por_generador[fila["model_used"]].append(fila["image_filename"])
+
+    # Cada generador se mezcla con una semilla fija y se toman las primeras n: así la muestra de
+    # 300 es parte de la de 1.000, y se puede agrandar sin rehacer lo bajado.
+    listas = {}
+    for gen in sorted(por_generador):
+        nombres = sorted(por_generador[gen])
+        random.Random(f"{semilla}-{gen}").shuffle(nombres)
+        listas[gen] = nombres[:n_por_generador]
+    # Se baja en ronda (una de cada generador por vez): si se corta, quedan cantidades parejas.
+    elegidas = [(gen, lista[i]) for i in range(n_por_generador) for gen, lista in listas.items() if i < len(lista)]
+    for gen, lista in listas.items():  # lo que haya de una muestra anterior distinta, se borra
+        conservar = set(lista)
+        for vieja in (dest / gen).glob("*.jpg"):
+            if vieja.name not in conservar:
+                vieja.unlink()
+
+    staging = dest / "_descargas"
+    def bajar(item):
+        gen, nombre = item
+        final = dest / gen / nombre
+        if final.exists():
+            return
+        final.parent.mkdir(parents=True, exist_ok=True)
+        for intento in range(8):  # Kaggle limita los pedidos por minuto (error 429): esperar y reintentar
+            try:
+                p = kagglehub.dataset_download(DATASET_SFHQ, path=f"images/images/{nombre}",
+                                               output_dir=str(staging / gen))
+                shutil.move(p, final)
+                return
+            except Exception as e:
+                if "429" not in str(e) or intento == 7:
+                    raise
+                time.sleep(15 * 2 ** min(intento, 3))
+
+    faltan = [e for e in elegidas if not (dest / e[0] / e[1]).exists()]
+    print(f"SFHQ-T2I: {len(elegidas)} caras elegidas, {len(faltan)} por bajar...", flush=True)
+    with ThreadPoolExecutor(workers) as ex:
+        for i, _ in enumerate(ex.map(bajar, faltan), 1):
+            if i % 250 == 0:
+                print(f"  {i}/{len(faltan)}", flush=True)
+    shutil.rmtree(staging, ignore_errors=True)
+
+    conteo = {gen: sum(1 for _ in (dest / gen).glob("*.jpg")) for gen in sorted(por_generador)}
+    (dest / "resumen.json").write_text(json.dumps({"n_por_generador": n_por_generador, "semilla": semilla,
+                                                   "caras": conteo}, indent=2))
+    print("Caras por generador:", conteo)
+    return dest

@@ -93,6 +93,7 @@ python experimentos/01_replica_stargan.py   # réplica en StarGAN (cuadro tab:ge
 python experimentos/02_140k.py              # 140k Faces: CNN, CNN regularizada y SVM (cuadro tab:general)
 python experimentos/03_whatsapp.py          # fotos recomprimidas y achicadas (figura fig:whatsapp)
 python experimentos/04_umbral.py            # umbral según las reales marcadas (cuadro tab:umbral)
+python experimentos/05_generadores_actuales.py  # caras de FLUX, SDXL y DALL-E 3 (cuadro tab:actuales)
 python experimentos/tablas_informe.py       # solo regenerar las tablas a partir de resultados/
 ```
 
@@ -100,6 +101,8 @@ Los experimentos 3 y 4 no entrenan: usan los modelos de las corridas anteriores.
 `resultados/`, los bajan de la [release del repositorio](https://github.com/LucaJaich/detector-gan-coocurrencias/releases/tag/models)
 (unos 90 MB cada uno). Sin token de Kaggle se pueden correr solo con los modelos de StarGAN:
 `--modelos stargan_jpg stargan_png`.
+El experimento 5 baja una muestra de SFHQ-T2I de Kaggle (también necesita el token). Kaggle limita
+los pedidos por minuto, así que la descarga es lenta y puede cortarse: lo bajado se conserva.
 
 Para compilar el informe: `cd informe && pdflatex informe.tex`.
 

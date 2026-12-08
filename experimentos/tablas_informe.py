@@ -195,6 +195,35 @@ def tabla_umbral(resultados: Path) -> str:
     return ENCABEZADO + "\n".join(lineas) + "\n"
 
 
+# Cómo se llama cada generador de SFHQ-T2I en el cuadro, en orden de aparición.
+GENERADORES = {"StyleGAN (140k)": r"StyleGAN (entrenamiento)", "FLUX1_pro": "FLUX.1 pro",
+               "FLUX1_dev": "FLUX.1 dev", "FLUX1_schnell": "FLUX.1 schnell", "SDXL": "SDXL",
+               "DALLE3": "DALL-E 3"}
+
+
+def tabla_actuales(resultados: Path) -> str:
+    """Cuadro tab:actuales: el modelo de 140k con caras de generadores actuales (experimento 5)."""
+    path = resultados / MODELOS["140k"].corrida / "generadores_actuales.json"
+    res = json.loads(path.read_text()) if path.exists() else {"filas": [], "umbrales": {}}
+    claves = list(res["umbrales"]) or ["0,5", "FPR 5%"]
+    filas = {(f["generador"], f["variante"]): f for f in res["filas"]}
+    lineas = [r"\begin{tabular}{@{}l" + "ccc" * 2 + "@{}}", r"\toprule",
+              fila("", r"\multicolumn{3}{c}{Tal cual (1024, JPEG)}", r"\multicolumn{3}{c}{Igualadas (256, JPEG 95)}"),
+              r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
+              fila("Generador", *(["AUC"] + [rf"Recall ({k.replace('%', chr(92) + '%')})" for k in claves]) * 2),
+              r"\midrule"]
+    for gen, nombre in GENERADORES.items():
+        celdas = []
+        for variante in ("tal cual", "igualadas"):
+            f = filas.get((gen, "referencia" if gen == "StyleGAN (140k)" else variante))
+            celdas += [dec(f["auc"]), *[pct(f[f"recall_{k}"]) for k in claves]] if f else [FALTA] * 3
+        lineas.append(fila(nombre, *celdas))
+        if gen == "StyleGAN (140k)":
+            lineas.append(r"\midrule")
+    lineas += [r"\bottomrule", r"\end{tabular}"]
+    return ENCABEZADO + "\n".join(lineas) + "\n"
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--resultados", default=str(RESULTADOS), help="Carpeta con los resultados de los experimentos")
@@ -204,7 +233,8 @@ def main(argv=None):
     resultados, salida = Path(args.resultados), Path(args.salida)
     salida.mkdir(parents=True, exist_ok=True)
     for nombre, generar in [("stargan.tex", tabla_stargan), ("general.tex", tabla_general),
-                            ("whatsapp.tex", tabla_whatsapp), ("umbral.tex", tabla_umbral)]:
+                            ("whatsapp.tex", tabla_whatsapp), ("umbral.tex", tabla_umbral),
+                            ("actuales.tex", tabla_actuales)]:
         (salida / nombre).write_text(generar(resultados))
         print(f"Tabla escrita en {salida / nombre}")
 

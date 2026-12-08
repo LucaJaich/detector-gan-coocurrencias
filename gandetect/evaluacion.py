@@ -19,6 +19,19 @@ def nombre_evaluacion(split: str = "test", jpeg: int | None = None, escala: floa
     return "eval_" + split + (f"_jpeg{jpeg}" if jpeg else "") + (f"_escala{escala}" if escala else "")
 
 
+def probabilidades(det: Detector, rutas: list[Path], transform=None, batch: int = 64,
+                   workers: int = 4) -> np.ndarray:
+    """Probabilidad de ser generada que da el detector a cada imagen (con `transform` opcional)."""
+    if det.kind == "cnn":
+        ds = CooccurrenceDataset([(r, 0) for r in rutas], det.config["norm"], det.offset, transform)
+        probs = []
+        with torch.no_grad():
+            for x, _ in DataLoader(ds, batch_size=batch, num_workers=workers):
+                probs.append(torch.sigmoid(det.model(x.to(det.device))).cpu().numpy())
+        return np.concatenate(probs)
+    return np.array([det.predict_proba(transform(load_rgb(r)) if transform else load_rgb(r)) for r in rutas])
+
+
 def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
             max_por_clase: int = 5000, jpeg: int | None = None, escala: float | None = None,
             umbral: float = 0.5, salida: str | Path | None = None, batch: int = 64,
@@ -39,16 +52,7 @@ def evaluar(modelo: str | Path, datos: str | None = None, split: str = "test",
     out.mkdir(parents=True, exist_ok=True)
 
     y = np.array([lab for _, lab in items])
-    if det.kind == "cnn":
-        ds = CooccurrenceDataset(items, det.config["norm"], det.offset, tf)
-        dl = DataLoader(ds, batch_size=batch, num_workers=workers)
-        probs = []
-        with torch.no_grad():
-            for x, _ in dl:
-                probs.append(torch.sigmoid(det.model(x.to(det.device))).cpu().numpy())
-        prob = np.concatenate(probs)
-    else:
-        prob = np.array([det.predict_proba(tf(load_rgb(pth)) if tf else load_rgb(pth)) for pth, _ in items])
+    prob = probabilidades(det, [pth for pth, _ in items], tf, batch, workers)
 
     res = metrics.compute(y, prob, umbral)
     res.update({"modelo": str(modelo), "datos": str(root), "split": split, "jpeg": jpeg, "escala": escala,

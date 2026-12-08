@@ -2,7 +2,7 @@
 
 Arma un dataset sintético chico en datos/sintetico/ y corre todo el flujo con los scripts
 (entrenar 2 épocas, evaluar con y sin perturbaciones, SVM, predecir, diagnóstico, los
-experimentos de WhatsApp y de umbral sobre el modelo sintético, y las tablas).
+experimentos de WhatsApp, umbral y generadores actuales sobre el modelo sintético, y las tablas).
 Los números NO significan nada: solo sirve para ver que en una máquina nueva todo corre
 de punta a punta (1 o 2 minutos en CPU).
 
@@ -74,6 +74,9 @@ def test_flujo_completo():
         "--figura", str(OUT / "whatsapp.png"))
     run("experimentos/04_umbral.py", "--modelo", cnn, "--datos", data, "--workers", "2",
         "--figura", str(OUT / "umbral.png"))
+    # Generadores actuales: cada subcarpeta de test/ hace de "generador".
+    run("experimentos/05_generadores_actuales.py", "--modelo", cnn, "--datos", data,
+        "--generadas", str(DATOS_SINT / "test"), "--workers", "2")
     # Las corridas del sintético no son las del informe: las tablas salen con \falta, pero se generan.
     run("experimentos/tablas_informe.py", "--resultados", str(OUT), "--salida", str(OUT / "tablas"))
 
@@ -82,8 +85,9 @@ def test_flujo_completo():
     assert (OUT / "svm" / "eval_test" / "metricas.json").exists()
     assert (OUT / "cnn" / "eval_test_jpeg50" / "metricas.json").exists()
     assert (OUT / "cnn" / "umbral.json").exists()
+    assert (OUT / "cnn" / "generadores_actuales.json").exists()
     assert (OUT / "whatsapp.png").exists() and (OUT / "umbral.png").exists()
-    for tabla in ("stargan", "general", "whatsapp", "umbral"):
+    for tabla in ("stargan", "general", "whatsapp", "umbral", "actuales"):
         assert (OUT / "tablas" / f"{tabla}.tex").exists()
 
 
