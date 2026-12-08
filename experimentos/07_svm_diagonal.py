@@ -33,6 +33,7 @@ from sklearn.svm import SVC, LinearSVC
 from gandetect import metrics
 from gandetect.cooccurrence import N_LEVELS, cooccurrence_counts, load_rgb
 from gandetect.data import list_split, resolve_data_root
+from gandetect.datasets import RUTA_140K, descargar_140k
 from gandetect.rutas import RESULTADOS
 
 MAX_DIF_A, MAX_DIF_BC = 16, 8
@@ -97,6 +98,8 @@ def main():
     p.add_argument("--semilla", type=int, default=0)
     args = p.parse_args()
 
+    if not args.datos and not RUTA_140K.exists():
+        descargar_140k()
     root = resolve_data_root(args.datos)
     out = Path(args.salida)
     out.mkdir(parents=True, exist_ok=True)

@@ -25,7 +25,7 @@ Tiempo de referencia: unos minutos por variante en una H100 (~8 s por época).
 import argparse
 
 import tablas_informe
-from gandetect.datasets import descargar_stargan, preparar_stargan
+from gandetect.datasets import descargar_modelos, descargar_stargan, preparar_stargan
 from gandetect.entrenamiento import ConfigCNN, entrenar_cnn
 from gandetect.evaluacion import evaluar, nombre_evaluacion
 from gandetect.rutas import DATOS, INFORME, RESULTADOS
@@ -45,6 +45,8 @@ VARIANTES = {
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--rehacer", action="store_true", help="Reentrenar y reevaluar aunque haya resultados")
+    p.add_argument("--sin-entrenar", action="store_true",
+                   help="No entrenar la CNN: usar los modelos de la release (se bajan si faltan)")
     p.add_argument("--dispositivo", default="auto")
     p.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
@@ -60,7 +62,10 @@ def main():
         if not datos.exists():
             preparar_stargan(descargas, datos, formato_real="jpg", formato_falsa=formato_falsa,
                              dispositivo=args.dispositivo)
-        if args.rehacer or not (salida / "mejor.pt").exists():
+        if args.sin_entrenar:
+            if not (salida / "mejor.pt").exists():
+                descargar_modelos()
+        elif args.rehacer or not (salida / "mejor.pt").exists():
             entrenar_cnn(ConfigCNN(datos=str(datos), salida=str(salida), max_por_clase=0,
                                    max_val_por_clase=0, paciencia=5, workers=args.workers,
                                    dispositivo=args.dispositivo))

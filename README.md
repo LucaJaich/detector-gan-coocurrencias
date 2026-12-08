@@ -66,8 +66,8 @@ Arma un dataset sintético chico y corre entrenamiento, evaluación, SVM, predic
 
 - **140k Real and Fake Faces** ([Kaggle](https://www.kaggle.com/datasets/xhlulu/140k-real-and-fake-faces)):
   caras reales de FFHQ y caras generadas con StyleGAN, ~4 GB. Hace falta un token de Kaggle:
-  en kaggle.com, *Settings > API > Create New Token*, y guardar `kaggle.json` en `~/.kaggle/`
-  o definir `KAGGLE_USERNAME` y `KAGGLE_KEY`.
+  en kaggle.com, *Settings > API > Create New Token*, y guardar `kaggle.json` (o `access_token`, en
+  el formato nuevo) en `~/.kaggle/`, o definir `KAGGLE_USERNAME` y `KAGGLE_KEY`.
 - **StarGAN** (réplica del paper): caras de CelebA y el generador preentrenado de StarGAN,
   ~1,6 GB, sin cuenta. Las caras falsas las generamos nosotros.
 
@@ -84,29 +84,73 @@ Para usar otras imágenes, pasá `--datos <carpeta>` con la estructura
 
 ## Reproducir el informe
 
-Cada experimento fija su configuración, baja los datos si faltan, entrena, evalúa y al final
-regenera las tablas del informe (`informe/tablas/*.tex`). Si un resultado ya existe no lo
-vuelve a calcular; `--rehacer` fuerza todo de nuevo.
+Todas las tablas (`informe/tablas/*.tex`) y figuras (`informe/figs/*.png`) del informe salen de los
+experimentos de `experimentos/`. Cada uno fija su configuración, baja lo que le falta, calcula y al
+final regenera las tablas. Si un resultado ya existe en `resultados/` no lo vuelve a calcular
+(`--rehacer` fuerza todo de nuevo), así que se pueden cortar y volver a lanzar.
+
+### Requisitos
+
+- Python 3.10 o más nuevo, con `pip install -e .` (ver *Instalación*).
+- GPU NVIDIA recomendada. Lo usamos con una H100 (entrenamiento) y una RTX 5060 Ti de 16 GB (el
+  resto). En CPU todo anda, pero evaluar y calcular la saliencia es mucho más lento.
+- Unos 10 GB de disco: 140k Faces (~4 GB), StarGAN (~1,6 GB más las ~18.000 caras generadas) y una
+  muestra de SFHQ-T2I.
+- Token de Kaggle, para 140k Faces y SFHQ-T2I: en kaggle.com, *Settings > API > Create New Token*.
+  Sirve tanto `~/.kaggle/kaggle.json` como `~/.kaggle/access_token` (formato nuevo), o las variables
+  `KAGGLE_USERNAME` y `KAGGLE_KEY`.
+- Para compilar: `pdflatex` con los paquetes de castellano (`babel`), `booktabs` y `hyperref`. En
+  Ubuntu: `sudo apt install texlive-latex-extra texlive-lang-spanish`.
+
+### Pasos
+
+Desde la raíz del repo, en este orden:
 
 ```bash
-python experimentos/01_replica_stargan.py   # réplica en StarGAN (cuadro tab:general, figura fig:stargan)
-python experimentos/02_140k.py              # 140k Faces: CNN, CNN regularizada y SVM (cuadro tab:general)
-python experimentos/03_whatsapp.py          # fotos recomprimidas y achicadas (figura fig:whatsapp)
-python experimentos/04_umbral.py            # umbral según las reales marcadas (cuadro tab:umbral)
-python experimentos/05_generadores_actuales.py  # caras de FLUX, SDXL y DALL-E 3 (cuadro tab:actuales)
-python experimentos/06_saliencia.py              # qué mira la CNN de 140k (figuras fig:sal_*)
-python experimentos/07_svm_diagonal.py           # SVM con features de la diagonal (exploratorio, no está en el informe)
-python experimentos/tablas_informe.py       # solo regenerar las tablas a partir de resultados/
+# 1. Réplica en StarGAN: baja CelebA y el generador, arma las dos versiones del dataset
+#    (generadas en PNG y en JPEG), baja las CNN de la release y las evalúa, y entrena y evalúa la
+#    SVM. Figura fig:stargan y filas de StarGAN del cuadro tab:general.
+python experimentos/01_replica_stargan.py --sin-entrenar --dispositivo cpu
+
+# 2. 140k Faces: baja el dataset y la CNN de la release, diagnóstico de compresión, evaluación de
+#    la CNN, y entrena y evalúa la SVM. Filas de 140k del cuadro tab:general.
+python experimentos/02_140k.py --sin-entrenar
+
+# 3. WhatsApp: los modelos con las fotos recomprimidas y achicadas. Figura fig:whatsapp.
+python experimentos/03_whatsapp.py
+
+# 4. Umbral elegido por FPR en validación. Cuadro tab:umbral.
+python experimentos/04_umbral.py
+
+# 5. Generadores actuales: baja 300 caras por generador de SFHQ-T2I. Cuadro tab:actuales.
+python experimentos/05_generadores_actuales.py
+
+# 6. Saliencia de la CNN de 140k. Figuras fig:sal_matriz, fig:sal_diferencia y fig:sal_caras.
+python experimentos/06_saliencia.py
+
+# 7. Compilar (dos veces, para las referencias cruzadas).
+cd informe && pdflatex informe.tex && pdflatex informe.tex
 ```
 
-Los experimentos 3 y 4 no entrenan: usan los modelos de las corridas anteriores. Si no están en
-`resultados/`, los bajan de la [release del repositorio](https://github.com/LucaJaich/detector-gan-coocurrencias/releases/tag/models)
-(unos 90 MB cada uno). Sin token de Kaggle se pueden correr solo con el modelo de StarGAN:
-`--modelos stargan_jpg`.
-El experimento 5 baja una muestra de SFHQ-T2I de Kaggle (también necesita el token). Kaggle limita
-los pedidos por minuto, así que la descarga es lenta y puede cortarse: lo bajado se conserva.
+Notas para obtener los mismos números:
 
-Para compilar el informe: `cd informe && pdflatex informe.tex`.
+- **`--sin-entrenar`.** Los experimentos 1 y 2 usan las CNN de la release ("models", ~270 MB), las
+  mismas del informe, en lugar de entrenarlas. Las SVM sí se entrenan (minutos en CPU), y su
+  entrenamiento es determinista. Sin esa opción, las CNN se entrenan de cero (horas en GPU) y, como
+  el entrenamiento en GPU no es determinista, los números cambian un poco. La corrida 1 de 140k (sin
+  regularizar) no está en la release, así que con `--sin-entrenar` se saltea: el 77,2% de validación
+  que cita el informe sale de entrenarla (`python experimentos/02_140k.py` sin la opción).
+- **Paso 1 con `--dispositivo cpu`.** Las caras generadas de StarGAN del informe se generaron en
+  CPU. Generarlas en GPU cambia unos pocos píxeles por redondeo y, con eso, unas pocas predicciones
+  (ver la bitácora del 2026-12-07). En CPU el paso tarda alrededor de una hora. Los demás pasos usan
+  la GPU si hay.
+- **Paso 5.** Kaggle limita los pedidos por minuto, así que la descarga de SFHQ-T2I es lenta y puede
+  cortarse. Lo bajado se conserva: alcanza con volver a correr el comando. La muestra se elige con
+  semilla fija, así que siempre son las mismas caras.
+- **Tablas sin recalcular.** `python experimentos/tablas_informe.py` regenera las tablas a partir de
+  lo que ya está en `resultados/`.
+- **Exploratorio.** `python experimentos/07_svm_diagonal.py` (SVM con features de la diagonal de la
+  co-ocurrencia) no está en el informe. Sus resultados están en la bitácora.
 
 ## Uso de las herramientas
 

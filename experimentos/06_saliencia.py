@@ -41,6 +41,7 @@ from gandetect.data import list_split, resolve_data_root
 from gandetect.detector import load_cnn
 from gandetect.model import pick_device
 from gandetect.rutas import INFORME, RESULTADOS
+from configuracion import MODELOS, asegurar
 
 CLASES = {0: "reales", 1: "generadas"}
 MAX_DIF = 16  # diferencias entre vecinos que se muestran en la figura de aporte (|j - i| <= MAX_DIF)
@@ -86,6 +87,8 @@ def main():
     p.add_argument("--semilla", type=int, default=0)
     args = p.parse_args()
 
+    if args.modelo == str(MODELOS["140k"].ruta) and not args.datos:
+        asegurar(MODELOS["140k"])  # baja el modelo y 140k Faces si faltan
     device = pick_device(args.dispositivo)
     model, cfg = load_cnn(args.modelo, device)
     for prm in model.parameters():

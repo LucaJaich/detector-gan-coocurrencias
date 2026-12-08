@@ -27,7 +27,7 @@ Tiempo de referencia en una H100: ~20 s por época la corrida 1 y ~70 s la corri
 import argparse
 
 import tablas_informe
-from gandetect.datasets import RUTA_140K, descargar_140k
+from gandetect.datasets import MODELOS_PUBLICADOS, RUTA_140K, descargar_140k, descargar_modelos
 from gandetect.diagnostico import diagnosticar_compresion
 from gandetect.entrenamiento import ConfigCNN, entrenar_cnn
 from gandetect.evaluacion import evaluar, nombre_evaluacion
@@ -44,6 +44,9 @@ EVALUAR_EN_TEST = ["cnn_full/mejor.pt", "svm/svm.joblib"]
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--rehacer", action="store_true", help="Reentrenar y reevaluar aunque haya resultados")
+    p.add_argument("--sin-entrenar", action="store_true",
+                   help="No entrenar CNN: usar los modelos de la release (se bajan si faltan) y saltear "
+                        "la corrida 1, que no está publicada")
     p.add_argument("--dispositivo", default="auto")
     p.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
@@ -57,6 +60,14 @@ def main():
 
     for nombre, cambios in CORRIDAS_CNN.items():
         salida = RESULTADOS / nombre
+        if args.sin_entrenar:
+            if (salida / "mejor.pt").exists():
+                continue
+            if nombre in MODELOS_PUBLICADOS.values():
+                descargar_modelos()
+            else:
+                print(f"--sin-entrenar: salteo {nombre}, que no está en la release")
+            continue
         if args.rehacer or not (salida / "mejor.pt").exists():
             print(f"\n=== Entrenando {nombre} ===")
             entrenar_cnn(ConfigCNN(salida=str(salida), workers=args.workers,
