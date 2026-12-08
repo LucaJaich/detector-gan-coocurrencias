@@ -448,3 +448,21 @@ de caras, y el valor por defecto es 300). Los números casi no cambian:
 | FLUX.1 schnell | 0,256 | 3,3% | 0,7% | 0,311 | 4,3% | 1,3% |
 | SDXL | 0,441 | 20,0% | 7,0% | 0,380 | 7,0% | 2,3% |
 | DALL-E 3 | 0,441 | 11,3% | 2,7% | 0,286 | 2,3% | 0,3% |
+
+## 2026-12-08 · Saliencia: qué mira la CNN de 140k
+
+`experimentos/06_saliencia.py`, con 1.000 imágenes de prueba por clase. La CNN ve la matriz de
+co-ocurrencia, así que la saliencia es gradiente × entrada del logit respecto de cada celda (i, j),
+sumado sobre R, G y B. Para volver a la imagen, cada par de vecinos recibe la saliencia de su celda
+por 256² / cantidad de pares; la suma sobre la imagen da exactamente la suma sobre la matriz
+(verificado). Es una aproximación de primer orden: su suma tiene el signo del logit pero no su valor.
+
+- Los mapas de reales y generadas son casi iguales: bandas paralelas a la diagonal que alternan de
+  signo. Por diferencia entre vecinos: ±1 empuja a "generada", 3 a 5 a "real", 7 a 12 a "generada"
+  (débil). Vecinos idénticos empujan a "real" en las reales (−5,2) pero no en las generadas (+0,6):
+  las reales tienen más (13,0% de los pares contra 12,4%), sobre todo en tonos oscuros.
+- Bordes: los pares con |j − i| > 16 son el 11,6% de la matriz de las reales pero el 30,8% de la
+  importancia. Valores saturados (0 o 255): 0,4% de la importancia. Canales: G 42%, R 32%, B 26%.
+- Sobre la imagen: el cuarto central tiene el 25,0% de la importancia, igual que su área. Aporta lo
+  que tiene textura y bordes (pelo, ojos, anteojos, barba); la piel y los fondos lisos casi no.
+- Falta la prueba causal (borrar bandas de la matriz y medir la caída de la AUC).

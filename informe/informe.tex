@@ -137,6 +137,60 @@ regularización (77{,}2\% en validación) no se incluye porque la reemplazó la 
 \label{tab:general}
 \end{table}
 
+\subsection{¿Qué mira el detector?}\label{sec:saliencia}
+
+Para ver qué usa la CNN de 140k Faces calculamos mapas de saliencia. Como la red recibe la matriz
+de co-ocurrencia y no la imagen, el mapa es sobre la matriz: el gradiente del logit (positivo es
+``generada'') respecto de cada celda $(i,j)$, multiplicado por el valor de la celda. Sumamos los
+tres canales y promediamos sobre 1.000 imágenes de prueba de cada clase. En rojo quedan las celdas
+que empujan hacia ``generada'' y en azul las que empujan hacia ``real''. El tercer mapa es una
+referencia: la matriz media de las generadas menos la de las reales (figura~\ref{fig:sal_matriz}).
+
+\begin{figure}[h]
+  \centering
+  \figuragenerada{saliencia_matriz}{1.0}
+  \caption{Saliencia sobre la matriz de co-ocurrencia para reales y generadas (rojo: hacia
+  ``generada'', azul: hacia ``real''), y matriz media de las generadas menos la de las reales
+  (naranja: más frecuente en generadas). Escala logarítmica.}
+  \label{fig:sal_matriz}
+\end{figure}
+
+Los dos mapas de saliencia son casi iguales: bandas paralelas a la diagonal que alternan de signo.
+El modelo aplica el mismo patrón a todas las imágenes según la diferencia entre un píxel y su
+vecino, y lo que cambia de una imagen a otra es cuántos pares hay en cada banda. La referencia
+muestra que las generadas tienen más pares pegados a la diagonal en los tonos medios y claros, y
+menos pares de vecinos idénticos en los tonos oscuros.
+
+\begin{figure}[h]
+  \centering
+  \figuragenerada{saliencia_diferencia}{0.55}
+  \caption{Saliencia sumada sobre las celdas con la misma diferencia entre vecinos $j-i$.}
+  \label{fig:sal_diferencia}
+\end{figure}
+
+Sumando la saliencia sobre las celdas con la misma diferencia $j-i$ (figura~\ref{fig:sal_diferencia})
+el patrón se ve claro. Los vecinos que difieren en un nivel empujan hacia ``generada'' y los que
+difieren entre 3 y 5 niveles, hacia ``real''. Los vecinos idénticos empujan hacia ``real'' solo en
+las reales, que tienen más (13{,}0\% de los pares contra 12{,}4\% en las generadas). Los bordes pesan
+más de lo que ocupan: los pares que difieren en más de 16 niveles son el 11{,}6\% de la matriz de
+las reales, pero aportan el 30{,}8\% de la importancia.
+
+\begin{figure}[h]
+  \centering
+  \figuragenerada{saliencia_caras}{1.0}
+  \caption{Fotos de prueba reales (arriba) y generadas (abajo), cada una con el aporte de sus
+  pares de vecinos a la derecha (rojo: hacia ``generada'', azul: hacia ``real'').}
+  \label{fig:sal_caras}
+\end{figure}
+
+Como la matriz es una suma de pares de píxeles vecinos, cada par aporta la saliencia de su celda,
+y eso se puede pintar sobre la foto (figura~\ref{fig:sal_caras}). La suma sobre la foto da
+exactamente la suma sobre la matriz. El aporte no se concentra en la cara: el cuarto central de
+la imagen tiene el 25{,}0\% de la importancia, lo mismo que su área. Aparece en zonas con textura y
+bordes, como el contorno del pelo, los ojos, los anteojos o la barba, con rojo y azul mezclados,
+mientras que la piel y los fondos lisos casi no aportan. El detector no encuentra un artefacto
+localizado: junta evidencia chica repartida por toda la foto en la estadística de los vecinos.
+
 % ---------------------------------------------------------------------------
 \section{¿Sirve con los generadores de hoy?}\label{sec:actuales}
 

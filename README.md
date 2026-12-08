@@ -94,6 +94,7 @@ python experimentos/02_140k.py              # 140k Faces: CNN, CNN regularizada 
 python experimentos/03_whatsapp.py          # fotos recomprimidas y achicadas (figura fig:whatsapp)
 python experimentos/04_umbral.py            # umbral según las reales marcadas (cuadro tab:umbral)
 python experimentos/05_generadores_actuales.py  # caras de FLUX, SDXL y DALL-E 3 (cuadro tab:actuales)
+python experimentos/06_saliencia.py              # qué mira la CNN de 140k (figuras fig:sal_*)
 python experimentos/tablas_informe.py       # solo regenerar las tablas a partir de resultados/
 ```
 
