@@ -156,8 +156,11 @@ referencia: la matriz media de las generadas menos la de las reales (figura~\ref
 \end{figure}
 
 Los dos mapas de saliencia son casi iguales: bandas paralelas a la diagonal que alternan de signo.
-El modelo aplica el mismo patrón a todas las imágenes según la diferencia entre un píxel y su
-vecino, y lo que cambia de una imagen a otra es cuántos pares hay en cada banda. La referencia
+Son paralelas porque la red decide casi solo por la diferencia $j-i$ entre un píxel y su vecino,
+que es la distancia a la diagonal, y no por sus valores. Alternan de signo porque compara cuántos
+pares difieren en un nivel con cuántos son idénticos o difieren en 3 a 5
+(figura~\ref{fig:sal_diferencia}). El patrón es el mismo para todas las imágenes, y lo que cambia de
+una a otra es cuántos pares hay en cada banda. La referencia
 muestra que las generadas tienen más pares pegados a la diagonal en los tonos medios y claros, y
 menos pares de vecinos idénticos en los tonos oscuros.
 
