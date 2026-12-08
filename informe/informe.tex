@@ -35,11 +35,11 @@
 % ---------------------------------------------------------------------------
 \section*{Introducción}
 
-El cliente es \emph{La Lupa}, la sección de verificación de un diario, que recibe por WhatsApp unas
-200 fotos virales por día, cada vez más de ellas generadas por IA. Nos acercó un paper de 2019,
-Nataraj et al.~\cite{nataraj2019}, que detecta imágenes generadas por GAN con más de 99\% de
-accuracy, y nos preguntó si se puede saber si una foto la generó una IA, y en particular:
-(1)~si sirve con los generadores de hoy, (2)~si sigue funcionando con fotos que llegan
+El cliente es \emph{La Lupa}, la sección de verificación de un diario. Le llegan por WhatsApp
+unas 200 fotos virales por día, y entre ellas hay cada vez más imágenes generadas por IA. Nos
+pasaron un paper de 2019, Nataraj et al.~\cite{nataraj2019}, que reporta más de 99\% de accuracy
+detectando imágenes generadas por GAN. La pregunta general es si se puede saber si una foto la
+generó una IA. En particular, nos preguntaron: (1)~si sirve con los generadores de hoy, (2)~si sigue funcionando con fotos que llegan
 comprimidas y achicadas por WhatsApp y (3)~cuántas fotos reales marca como falsas. La última es
 la que más le importa, porque acusar a una foto real le cuesta credibilidad.
 
@@ -314,10 +314,43 @@ pasa-altos separaría esa información del contenido de la imagen, y
 sumar vecinos verticales y diagonales daría más pares para estimarla.
 
 \section{Conclusión}\label{sec:conclusion}
-\pendiente{la respuesta al diario, con números}
+
+La respuesta para \emph{La Lupa} tiene dos partes. Contra el generador con el que se entrenó, el
+método funciona: en 140k Faces, sin atajo de formato, la CNN separa las caras de StyleGAN con AUC
+0{,}938, y la saliencia muestra que usa una huella real entre píxeles vecinos. No llega al 99\% del
+paper, y parte de ese 99\% probablemente venga del formato: en StarGAN, con las dos clases en JPEG,
+el detector marca como generada la mitad de las caras reales. Fuera de ese terreno, en cambio, el
+detector que entrenamos no sirve.
+
+\emph{¿Sirve con los generadores de hoy?} No. Con caras de FLUX.1, SDXL y DALL-E 3 la AUC queda
+entre 0{,}17 y 0{,}44: el modelo las ve \emph{más} reales que las fotos reales. Es el resultado más
+claro del trabajo, aunque muestra que no transfiere un modelo entrenado con StyleGAN, no que el
+método no pueda aprender otros generadores. \emph{¿Aguanta WhatsApp?} A medias. La señal se debilita
+pero sobrevive a una compresión moderada (AUC 0{,}800 con JPEG 75 o achicada al 50\%); lo que se
+rompe es el umbral, y con el fijo detecta 49{,}0\% de las generadas con JPEG 75 y 8{,}7\% achicada y
+recomprimida. Solo con compresión fuerte se acerca al azar. \emph{¿Cuántas reales marca?} Una de cada
+siete con umbral 0{,}5, pero se puede elegir: con una de cada veinte sigue detectando dos de cada tres
+caras de StyleGAN. Ese umbral, sin embargo, no se sostiene con fotos recomprimidas.
+
+Para el diario, lo importante es cómo leer el resultado. Una foto marcada merece que un editor la
+revise. Una foto \emph{no} marcada no prueba nada, porque las de generadores actuales o muy
+comprimidas pasan casi siempre como reales. Hoy lo usaríamos solo como alerta, y para que sirva en
+la práctica habría que reentrenarlo con fotos degradadas como las de WhatsApp y con imágenes de
+generadores actuales, calibrando el umbral con fotos que llegaron por el mismo camino.
 
 \section*{Uso de IA}
-\pendiente{qué herramientas usamos, para qué partes y cómo verificamos lo generado}
+
+Usamos asistentes de IA para programar y para redactar. En particular, los usamos para entender y explicar el código del repositorio, escribir y depurar scripts de
+evaluación y de figuras, y revisar la redacción de algunos párrafos, como el de la introducción.
+Las decisiones de diseño de los experimentos y la interpretación de los resultados son nuestras.
+
+Para verificar lo generado nos apoyamos en tres cosas. Primero, ningún número del informe se
+escribe a mano en las tablas: todas salen de los scripts de \texttt{experimentos/} a partir de los
+resultados guardados, y cualquiera puede regenerarlas siguiendo el README. Segundo, la réplica en
+StarGAN funciona como control de la implementación: si el código tuviera un error grave no habríamos
+llegado a 2{,}5 puntos del paper. Tercero, una prueba de punta a punta con datos sintéticos
+(\texttt{tests/test\_humo.py}) comprueba que entrenamiento, evaluación y tablas corren sin errores,
+y revisamos a mano las figuras y que las cifras del texto coincidan con las tablas.
 
 % ---------------------------------------------------------------------------
 \begin{thebibliography}{9}
