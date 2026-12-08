@@ -99,8 +99,8 @@ python experimentos/tablas_informe.py       # solo regenerar las tablas a partir
 
 Los experimentos 3 y 4 no entrenan: usan los modelos de las corridas anteriores. Si no están en
 `resultados/`, los bajan de la [release del repositorio](https://github.com/LucaJaich/detector-gan-coocurrencias/releases/tag/models)
-(unos 90 MB cada uno). Sin token de Kaggle se pueden correr solo con los modelos de StarGAN:
-`--modelos stargan_jpg stargan_png`.
+(unos 90 MB cada uno). Sin token de Kaggle se pueden correr solo con el modelo de StarGAN:
+`--modelos stargan_jpg`.
 El experimento 5 baja una muestra de SFHQ-T2I de Kaggle (también necesita el token). Kaggle limita
 los pedidos por minuto, así que la descarga es lenta y puede cortarse: lo bajado se conserva.
 

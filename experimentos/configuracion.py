@@ -25,10 +25,11 @@ class Modelo:
         return RESULTADOS / self.corrida / "mejor.pt"
 
 
+# El modelo de StarGAN con las generadas en PNG no entra: la réplica (experimento 1) muestra que
+# separa las clases por el formato, no por el generador, así que no responde estas preguntas.
 MODELOS = {
     "140k": Modelo("140k Faces (StyleGAN)", "cnn_full", None),
     "stargan_jpg": Modelo("StarGAN, JPEG/JPEG", "cnn_stargan_jpg", DATOS / "stargan_jpg", "jpg"),
-    "stargan_png": Modelo("StarGAN, JPEG/PNG", "cnn_stargan_png", DATOS / "stargan", "png"),
 }
 
 # Cómo puede llegar una foto por WhatsApp: (etiqueta, calidad JPEG, escala). None = sin cambio.

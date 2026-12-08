@@ -14,7 +14,7 @@ Pasos (cada evaluación se saltea si ya está en resultados/, salvo con --rehace
 
 Uso (desde la raíz del repo):
     python experimentos/03_whatsapp.py
-    python experimentos/03_whatsapp.py --modelos stargan_jpg stargan_png   # sin token de Kaggle
+    python experimentos/03_whatsapp.py --modelos stargan_jpg   # sin token de Kaggle
     python experimentos/03_whatsapp.py --modelo otra/carpeta/mejor.pt --datos otra/carpeta/datos
 
 Tiempo de referencia: unos minutos en una H100; en CPU, ~30 min por modelo de StarGAN.

@@ -80,7 +80,8 @@ def correr(modelo: Path, datos, generadas: Path, workers: int = 4, dispositivo: 
             continue
         for variante, tf in variantes(rutas[0]).items():
             npy = cache / variante.replace(" ", "_") / f"{carpeta.name}.npy"
-            if rehacer or not npy.exists():
+            # Se recalcula si cambió la cantidad de caras (por ejemplo, al agrandar la muestra).
+            if rehacer or not npy.exists() or len(np.load(npy)) != len(rutas):
                 npy.parent.mkdir(parents=True, exist_ok=True)
                 np.save(npy, probabilidades(det, rutas, tf, workers=workers))
             filas.append(fila(carpeta.name, variante, np.load(npy)))
@@ -100,7 +101,7 @@ def main():
     p.add_argument("--modelo", help="En lugar del de 140k del informe, este modelo (.pt o .joblib)...")
     p.add_argument("--datos", help="...con los splits valid y test de esta carpeta (reales y umbral)")
     p.add_argument("--generadas", help="Carpeta con una subcarpeta de imágenes por generador (por defecto, SFHQ-T2I)")
-    p.add_argument("--n-por-generador", type=int, default=1000, help="Caras de SFHQ-T2I por generador")
+    p.add_argument("--n-por-generador", type=int, default=300, help="Caras de SFHQ-T2I por generador")
     p.add_argument("--rehacer", action="store_true", help="Recalcular aunque haya resultados")
     p.add_argument("--dispositivo", default="auto")
     p.add_argument("--workers", type=int, default=4)

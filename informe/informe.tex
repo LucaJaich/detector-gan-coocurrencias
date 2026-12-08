@@ -77,7 +77,7 @@ Adam, tasa de aprendizaje $10^{-4}$ y lotes de 40, y nos quedamos con el modelo 
 validación. Como línea de base usamos una
 SVM sobre las matrices reducidas a $32\times32$. En las métricas, la clase positiva es
 ``generada'': el recall es la fracción de generadas detectadas, la precisión la fracción de las
-imágenes marcadas que son generadas, y el FPR la fracción de reales marcadas como generadas.
+imágenes marcadas que son generadas, y el FPR (\emph{False Positive Rate}) la fracción de reales marcadas como generadas.
 
 \subsection{Réplica en StarGAN}\label{sec:replica}
 
@@ -143,9 +143,8 @@ regularización (77{,}2\% en validación) no se incluye porque la reemplazó la 
 Los generadores actuales no son GAN sino modelos de difusión, que arman la imagen en un espacio
 comprimido y la pasan a píxeles con un decodificador propio. Para medir si el detector de 140k Faces
 los reconoce, sin reentrenarlo, lo probamos con caras de SFHQ-T2I~\cite{sfhq2024}, generadas a
-partir de texto con FLUX.1 (pro, dev y schnell), SDXL y DALL-E 3. Tomamos al azar unas 235 caras
-por generador (el límite de descargas de Kaggle no dejó bajar más) y las comparamos con las reales
-de prueba de 140k Faces. Las probamos tal como vienen ($1024\times1024$, JPEG) y también achicadas a
+partir de texto con FLUX.1 (pro, dev y schnell), SDXL y DALL-E 3. Tomamos al azar 300 caras por
+generador y las comparamos con las reales de prueba de 140k Faces. Las probamos tal como vienen ($1024\times1024$, JPEG) y también achicadas a
 $256\times256$ y en JPEG 95, igual que las imágenes con las que se entrenó el modelo
 (cuadro~\ref{tab:actuales}).
 
@@ -159,9 +158,9 @@ las generadas de StyleGAN de prueba, del mismo tipo que las de entrenamiento.}
 \label{tab:actuales}
 \end{table}
 
-El detector no reconoce ninguno. Con umbral 0{,}5 el recall va de 0{,}9\% a 18{,}9\%, contra 88{,}4\% en
-StyleGAN, y con el umbral de FPR 5\% no pasa de 5{,}6\%, o sea que marca tantas caras generadas como
-reales. La AUC queda por debajo de 0{,}5 en todos los casos: el modelo les da a estas caras una
+El detector no reconoce ninguno. Con umbral 0{,}5 el recall va de 0{,}7\% a 20{,}0\%, contra 88{,}4\% en
+StyleGAN, y con el umbral de FPR 5\% no pasa de 7{,}0\%, o sea que marca casi tantas caras generadas
+como reales. La AUC queda por debajo de 0{,}5 en todos los casos: el modelo les da a estas caras una
 probabilidad de ser generadas \emph{menor} que a las fotos reales. Igualar tamaño y formato no ayuda,
 así que no es un problema de formato. El modelo aprendió la huella de StyleGAN y no una huella
 general de ``imagen generada'', lo mismo que encontraron Corvi et al.~\cite{corvi2023} con otros
@@ -171,9 +170,10 @@ generador no sirve para los que vinieron después.
 % ---------------------------------------------------------------------------
 \section{¿Aguanta WhatsApp?}\label{sec:whatsapp}
 
-Probamos los modelos ya entrenados, sin reentrenarlos, con las fotos de prueba recomprimidas en
-JPEG (calidad 95 a 50) o achicadas (al 75\% y al 50\%), que es lo que hace WhatsApp
-(figura~\ref{fig:whatsapp}).
+Probamos el modelo de 140k Faces y el de StarGAN con las dos clases en JPEG, sin reentrenarlos,
+con las fotos de prueba recomprimidas en JPEG (calidad 95 a 50) o achicadas (al 75\% y al 50\%), que
+es lo que hace WhatsApp (figura~\ref{fig:whatsapp}). Dejamos afuera el de StarGAN con las generadas
+en PNG, porque ya vimos que reconoce el formato y no el generador.
 
 \begin{figure}[h]
   \centering
@@ -188,17 +188,15 @@ con JPEG 75 la AUC baja a 0{,}800 y el recall a 49{,}0\%: detecta menos de la mi
 generadas. Con JPEG 50, el recall es 10{,}8\%. Achicar al 50\% deja la AUC en 0{,}806 y el recall en
 23{,}5\%, y achicada y en JPEG 75 el recall es 8{,}7\%. El FPR también baja (a 2{,}6\%): el modelo no da
 más falsas alarmas, sino que pasa a ver todo como real, porque la compresión y el remuestreo borran la huella
-que busca. El modelo de StarGAN con las dos clases en JPEG se degrada de forma parecida. El de
-generadas en PNG cae ya con JPEG 95, invisible a simple vista (recall de 73{,}1\% en lugar de
-99{,}2\%), y con JPEG 75, de 27{,}7\%: es la confirmación más directa del atajo de formato, porque por
-WhatsApp todo llega en JPEG. Para el diario, una foto generada que llega recomprimida o achicada
-tiene muchas chances de pasar como real.
+que busca. El modelo de StarGAN con las dos clases en JPEG se degrada de forma parecida (AUC de
+0{,}810 con JPEG 75 y de 0{,}756 achicando al 50\%). Para el diario, esto implica que una foto generada que llega
+recomprimida o achicada probablemente no sea detectada.
 
 % ---------------------------------------------------------------------------
 \section{¿Cuántas fotos reales marca como falsas?}\label{sec:fp}
 
-Esta pregunta es el FPR. Con umbral 0{,}5 es 15{,}0\% en 140k Faces, y entre 24{,}6\% y 51{,}1\% en
-StarGAN. El umbral se puede elegir al revés: fijar el FPR que se acepta, elegir el umbral con las
+Esta pregunta es el FPR. Con umbral 0{,}5 es 15{,}0\% en 140k Faces y 51{,}1\% en StarGAN con las dos
+clases en JPEG. El umbral se puede elegir al revés: fijar el FPR que se acepta, elegir el umbral con las
 reales de validación y medir en prueba el recall y la precisión (cuadro~\ref{tab:umbral}).
 
 \begin{table}[h]

@@ -196,7 +196,7 @@ def tabla_umbral(resultados: Path) -> str:
 
 
 # Cómo se llama cada generador de SFHQ-T2I en el cuadro, en orden de aparición.
-GENERADORES = {"StyleGAN (140k)": r"StyleGAN (entrenamiento)", "FLUX1_pro": "FLUX.1 pro",
+GENERADORES = {"StyleGAN (140k)": r"StyleGAN (referencia)", "FLUX1_pro": "FLUX.1 pro",
                "FLUX1_dev": "FLUX.1 dev", "FLUX1_schnell": "FLUX.1 schnell", "SDXL": "SDXL",
                "DALLE3": "DALL-E 3"}
 

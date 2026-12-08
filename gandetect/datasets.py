@@ -192,7 +192,7 @@ def descargar_modelos(destino: str | Path = RESULTADOS) -> list[Path]:
 
 # --------------------------------------------------------------------------- SFHQ-T2I (generadores actuales)
 
-def descargar_sfhq(n_por_generador: int = 1000, destino: str | Path = SFHQ, semilla: int = 0,
+def descargar_sfhq(n_por_generador: int = 300, destino: str | Path = SFHQ, semilla: int = 0,
                    workers: int = 4) -> Path:
     """Baja una muestra de SFHQ-T2I: `n_por_generador` caras al azar de cada generador (todas si
     hay menos), a <destino>/<generador>/. El dataset entero son ~122.000 caras y ~23 GB, así que se

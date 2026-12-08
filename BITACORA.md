@@ -436,3 +436,15 @@ Reales: las 5.000 de prueba de 140k. Umbral FPR 5%: el elegido en validación (0
 **Lectura:** no detecta ninguno. AUC < 0,5 en todos: les da menos probabilidad de ser generadas que a
 las fotos reales. Igualar tamaño y formato no ayuda, así que no es el formato: el modelo aprendió la
 huella de StyleGAN, no una de "imagen generada".
+
+**Actualización (2026-12-08): 300 caras por generador.** Al día siguiente Kaggle volvió a responder
+y se completó la muestra a 300 por generador (el experimento ahora recalcula si cambia la cantidad
+de caras, y el valor por defecto es 300). Los números casi no cambian:
+
+| Generador | AUC tal cual | Recall 0,5 | Recall FPR 5% | AUC igualadas | Recall 0,5 | Recall FPR 5% |
+|---|---|---|---|---|---|---|
+| FLUX.1 pro | 0,442 | 9,0% | 2,0% | 0,236 | 1,3% | 0,3% |
+| FLUX.1 dev | 0,214 | 3,7% | 0,7% | 0,168 | 0,7% | 0,3% |
+| FLUX.1 schnell | 0,256 | 3,3% | 0,7% | 0,311 | 4,3% | 1,3% |
+| SDXL | 0,441 | 20,0% | 7,0% | 0,380 | 7,0% | 2,3% |
+| DALL-E 3 | 0,441 | 11,3% | 2,7% | 0,286 | 2,3% | 0,3% |

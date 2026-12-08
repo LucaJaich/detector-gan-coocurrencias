@@ -22,7 +22,7 @@ Pasos (cada evaluación se saltea si ya está en resultados/, salvo con --rehace
 
 Uso (desde la raíz del repo):
     python experimentos/04_umbral.py
-    python experimentos/04_umbral.py --modelos stargan_jpg stargan_png   # sin token de Kaggle
+    python experimentos/04_umbral.py --modelos stargan_jpg   # sin token de Kaggle
     python experimentos/04_umbral.py --modelo otra/carpeta/mejor.pt --datos otra/carpeta/datos
 """
 from __future__ import annotations
