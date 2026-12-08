@@ -35,11 +35,11 @@
 % ---------------------------------------------------------------------------
 \section*{Introducción}
 
-El cliente es \emph{La Lupa}, la sección de verificación de un diario, que recibe por WhatsApp unas
-200 fotos virales por día, cada vez más de ellas generadas por IA. Nos acercó un paper de 2019,
-Nataraj et al.~\cite{nataraj2019}, que detecta imágenes generadas por GAN con más de 99\% de
-accuracy, y nos preguntó si se puede saber si una foto la generó una IA, y en particular:
-(1)~si sirve con los generadores de hoy, (2)~si sigue funcionando con fotos que llegan
+El cliente es \emph{La Lupa}, la sección de verificación de un diario. Le llegan por WhatsApp
+unas 200 fotos virales por día, y entre ellas hay cada vez más imágenes generadas por IA. Nos
+pasaron un paper de 2019, Nataraj et al.~\cite{nataraj2019}, que reporta más de 99\% de accuracy
+detectando imágenes generadas por GAN. La pregunta general es si se puede saber si una foto la
+generó una IA. En particular, nos preguntaron: (1)~si sirve con los generadores de hoy, (2)~si sigue funcionando con fotos que llegan
 comprimidas y achicadas por WhatsApp y (3)~cuántas fotos reales marca como falsas. La última es
 la que más le importa, porque acusar a una foto real le cuesta credibilidad.
 
@@ -69,7 +69,7 @@ compresión: entrenado con imágenes originales y probado con JPEG de calidad 95
 \section{Implementación y validación}\label{sec:implementacion}
 
 Implementamos el método desde cero, sin el código de los autores: la co-ocurrencia con NumPy y la
-CNN en PyTorch. Las decisiones que el paper no fija las tomamos nosotros. Usamos el vecino de la
+CNN en PyTorch. Usamos el vecino de la
 derecha a distancia 1 y normalizamos la matriz por la cantidad de pares, para que no dependa del
 tamaño de la imagen. No redimensionamos las imágenes, porque eso borraría la huella. Entrenamos con
 Adam, tasa de aprendizaje $10^{-4}$ y batches de 40, y nos quedamos con el modelo de mejor accuracy de
@@ -93,8 +93,8 @@ JPEG de calidad 95 y las generadas en PNG, que es lo que suponemos que hizo el p
   \label{fig:stargan}
 \end{figure}
 
-En el conjunto held-out obtenemos 96{,}8\% de accuracy, a 2{,}5 puntos del paper, lo que da la implementación por
-validada (cuadro~\ref{tab:general}). Pero 9 de cada 10 imágenes son generadas, así que decir
+En el conjunto held-out obtenemos 96{,}8\% de accuracy, a 2{,}5 puntos del paper, suficiente para considerar correcta la
+implementación (cuadro~\ref{tab:general}). Pero 9 de cada 10 imágenes son generadas, así que decir
 siempre ``generada'' ya da 90\%. El recall es 99{,}2\%, pero el FPR es 24{,}6\%: marca como generada
 una de cada cuatro caras reales. La precisión (97{,}3\%) tampoco lo muestra, porque con 9 generadas
 por cada real casi cualquier imagen marcada es generada. El paper solo reporta accuracy, así que no
@@ -114,8 +114,7 @@ Para el resto del trabajo usamos \emph{140k Real and Fake Faces}: 70.000 caras r
 calidad 95. Al estar balanceado y con el mismo formato, el detector solo puede separar las clases
 por la huella del generador. Con 20.000 imágenes de entrenamiento el modelo sobreajusta (99\% en
 entrenamiento, 77{,}2\% en validación). Con las 100.000 y regularización (\emph{dropout} y
-\emph{weight decay}) llega a 87{,}0\% en validación y 86{,}7\% en held-out (AUC 0{,}938), con precisión
-de 85{,}5\%, recall de 88{,}4\% y FPR de 15{,}0\%. La SVM se queda en 70{,}0\% (AUC 0{,}770): sin atajo de formato la CNN aporta
+\emph{weight decay}) llega a 86{,}7\% en held-out (AUC 0{,}938), con un FPR de 15{,}0\%. La SVM se queda en 70{,}0\% (AUC 0{,}770): sin atajo de formato la CNN aporta
 mucho sobre un clasificador simple, igual que en StarGAN con las dos clases en JPEG (AUC 0{,}866
 contra 0{,}787). Con el atajo, en cambio, la SVM casi iguala a la CNN (0{,}961 contra 0{,}972):
 reconocer el formato no necesita una red.
@@ -138,10 +137,10 @@ regularización (77{,}2\% en validación) no se incluye porque la reemplazó la 
 \subsection{¿Qué mira el detector?}\label{sec:saliencia}
 
 Para ver qué usa la CNN de 140k Faces calculamos mapas de saliencia. Como la red recibe la matriz
-de co-ocurrencia y no la imagen, el mapa es sobre la matriz: el gradiente del logit (positivo es
-``generada'') respecto de cada celda $(i,j)$, multiplicado por el valor de la celda. Sumamos los
-tres canales y promediamos sobre 1.000 imágenes held-out de cada clase. En rojo quedan las celdas
-que empujan hacia ``generada'' y en azul las que empujan hacia ``real''. El tercer panel no es
+de co-ocurrencia y no la imagen, el mapa indica, para cada celda $(i,j)$ de la matriz, cuánto empuja
+la decisión hacia ``generada'' (rojo) o hacia ``real'' (azul). Técnicamente es el gradiente del logit
+por el valor de la celda, sumado sobre los tres canales y promediado sobre 1.000 imágenes held-out
+de cada clase. El tercer panel no es
 saliencia sino una referencia de los datos: la matriz de co-ocurrencia media de las generadas menos
 la de las reales, sin pasar por el modelo (figura~\ref{fig:sal_matriz}).
 
@@ -157,9 +156,7 @@ la de las reales, sin pasar por el modelo (figura~\ref{fig:sal_matriz}).
 
 Los dos mapas de saliencia son casi iguales: bandas paralelas a la diagonal que alternan de signo.
 Son paralelas porque la red decide casi solo por la diferencia $j-i$ entre un píxel y su vecino,
-que es la distancia a la diagonal, y no por sus valores. Alternan de signo porque compara cuántos
-pares difieren en un nivel con cuántos son idénticos o difieren en 3 a 5
-(figura~\ref{fig:sal_diferencia}). El patrón es el mismo para todas las imágenes, y lo que cambia de
+que es la distancia a la diagonal, y no por sus valores. El patrón es el mismo para todas las imágenes, y lo que cambia de
 una a otra es cuántos pares hay en cada banda. La matriz de co-ocurrencia media
 muestra que las generadas tienen más pares pegados a la diagonal en los tonos medios y claros, y
 menos pares de vecinos idénticos en los tonos oscuros.
@@ -172,7 +169,7 @@ menos pares de vecinos idénticos en los tonos oscuros.
 \end{figure}
 
 Sumando la saliencia sobre las celdas con la misma diferencia $j-i$ (figura~\ref{fig:sal_diferencia})
-el patrón se ve claro. Los vecinos que difieren en un nivel empujan hacia ``generada'' y los que
+se ve por qué las bandas alternan de signo. Los vecinos que difieren en un nivel empujan hacia ``generada'' y los que
 difieren entre 3 y 5 niveles, hacia ``real''. Los vecinos idénticos empujan hacia ``real'' solo en
 las reales, que tienen más (13{,}0\% de los pares contra 12{,}4\% en las generadas).
 
@@ -185,15 +182,12 @@ las reales, que tienen más (13{,}0\% de los pares contra 12{,}4\% en las genera
 \end{figure}
 
 Como la matriz es una suma de pares de píxeles vecinos, cada par aporta la saliencia de su celda,
-y eso se puede pintar sobre la foto (figura~\ref{fig:sal_caras}). Para cada píxel tomamos su valor
-$i$ y el de su vecino de la derecha $j$, buscamos el gradiente de la celda $(i,j)$ en la matriz de
-esa foto, sumamos los tres canales y pintamos el resultado en la posición del píxel, en rojo si
-empuja hacia ``generada'' y en azul si empuja hacia ``real''. La suma sobre la foto da exactamente
-la suma sobre la matriz. El aporte no se concentra en la cara: el cuarto central de
+y eso se puede pintar sobre la foto en la posición del píxel (figura~\ref{fig:sal_caras}); la suma
+sobre la foto da exactamente la suma sobre la matriz. El aporte no se concentra en la cara: el cuarto central de
 la imagen tiene el 25{,}0\% de la importancia, lo mismo que su área. Aparece en zonas con textura y
 bordes, como el contorno del pelo, los ojos, los anteojos o la barba, con rojo y azul mezclados,
-mientras que la piel y los fondos lisos casi no aportan. El detector no encuentra un artefacto
-localizado: junta evidencia chica repartida por toda la foto en la estadística de los vecinos.
+mientras que la piel y los fondos lisos casi no aportan. No hay una zona delatora: la evidencia
+está repartida en toda la foto.
 
 % ---------------------------------------------------------------------------
 \section{¿Sirve con los generadores de hoy?}\label{sec:actuales}
@@ -222,8 +216,8 @@ como reales. La AUC queda por debajo de 0{,}5 en todos los casos: el modelo les 
 probabilidad de ser generadas \emph{menor} que a las fotos reales. Igualar tamaño y formato no ayuda,
 así que no es un problema de formato. El modelo aprendió la huella de StyleGAN y no una huella
 general de ``imagen generada'', lo mismo que encontraron Corvi et al.~\cite{corvi2023} con otros
-detectores entrenados con GAN. Para el diario, la respuesta es que un detector entrenado con un
-generador no sirve para los que vinieron después.
+detectores entrenados con GAN. Para el diario, la respuesta es que este detector, entrenado con
+StyleGAN, no sirve para los generadores que vinieron después.
 
 % ---------------------------------------------------------------------------
 \section{¿Aguanta WhatsApp?}\label{sec:whatsapp}
@@ -249,9 +243,9 @@ más falsas alarmas, sino que pasa a ver todo como real, porque la compresión y
 que busca. El modelo de StarGAN con las dos clases en JPEG se degrada de forma parecida (AUC de
 0{,}810 con JPEG 75 y de 0{,}756 achicando al 50\%).
 
-Aún así, el modelo sigue siendo útil. Con JPEG 75 o achicada al 50\% la AUC de 140k Faces sigue cerca de
+Aun así, el modelo sigue siendo útil. Con JPEG 75 o achicada al 50\% la AUC de 140k Faces sigue cerca de
 0{,}80, así que las generadas todavía reciben más probabilidad que las reales. Lo que se rompe es el
-umbral: las probabilidades de que se marque como generada de las dos clases bajan juntas y casi todo queda por debajo de 0{,}5.
+umbral: las reales y las generadas reciben probabilidades más bajas y casi todo queda por debajo de 0{,}5.
 Un umbral calibrado con fotos recomprimidas recuperaría parte de la detección, aunque no el
 desempeño original. Solo con JPEG 50 o con las dos operaciones juntas la AUC se acerca al azar
 (0{,}617 y 0{,}645). Para el diario, con el umbral fijo una foto generada que llega recomprimida o
@@ -260,7 +254,7 @@ achicada probablemente pase como real.
 % ---------------------------------------------------------------------------
 \section{¿Cuántas fotos reales marca como falsas?}\label{sec:fp}
 
-Esta pregunta es el FPR. Con umbral 0{,}5 es 15{,}0\% en 140k Faces y 51{,}1\% en StarGAN con las dos
+Lo que mide esta pregunta es el FPR. Con umbral 0{,}5 es 15{,}0\% en 140k Faces y 51{,}1\% en StarGAN con las dos
 clases en JPEG. El umbral se puede elegir al revés: fijar el FPR que se acepta, elegir el umbral con las
 reales de validación y medir en held-out el recall y la precisión (cuadro~\ref{tab:umbral}).
 
@@ -274,7 +268,7 @@ generadas: 50\% en 140k Faces y 90\% en StarGAN.}
 \label{tab:umbral}
 \end{table}
 
-Proteger a las fotos reales cuesta caro. En 140k Faces, bajar el FPR a 5\% exige un umbral de 0{,}928
+Bajar las falsas alarmas tiene un costo. En 140k Faces, bajar el FPR a 5\% exige un umbral de 0{,}928
 y el recall cae de 88{,}4\% a 67{,}6\%. Con 1\%, cae a 33{,}8\%. La precisión sube (de 85{,}5\% a 93{,}2\%),
 pero está medida con la mitad de generadas: si fueran 1 de cada 10 fotos, con FPR de 5\% bajaría a
 60\%. En StarGAN con las dos clases en JPEG es peor: las reales no se concentran cerca de 0 (una de
@@ -314,10 +308,43 @@ pasa-altos separaría esa información del contenido de la imagen, y
 sumar vecinos verticales y diagonales daría más pares para estimarla.
 
 \section{Conclusión}\label{sec:conclusion}
-\pendiente{la respuesta al diario, con números}
+
+La respuesta para \emph{La Lupa} tiene dos partes. Contra el generador con el que se entrenó, el
+método funciona: en 140k Faces, sin atajo de formato, la CNN separa las caras de StyleGAN con AUC
+0{,}938, y la saliencia muestra que usa una huella real entre píxeles vecinos. No llega al 99\% del
+paper, y parte de ese 99\% probablemente venga del formato: en StarGAN, con las dos clases en JPEG,
+el detector marca como generada la mitad de las caras reales. Fuera de ese terreno, en cambio, el
+detector que entrenamos no sirve.
+
+\emph{¿Sirve con los generadores de hoy?} No. Con caras de FLUX.1, SDXL y DALL-E 3 la AUC queda
+entre 0{,}17 y 0{,}44: el modelo las ve \emph{más} reales que las fotos reales. Es el resultado más
+claro del trabajo, aunque muestra que no transfiere un modelo entrenado con StyleGAN, no que el
+método no pueda aprender otros generadores. \emph{¿Aguanta WhatsApp?} A medias. La señal se debilita
+pero sobrevive a una compresión moderada (AUC 0{,}800 con JPEG 75 o achicada al 50\%); lo que se
+rompe es el umbral, y con el fijo detecta 49{,}0\% de las generadas con JPEG 75 y 8{,}7\% achicada y
+recomprimida. Solo con compresión fuerte se acerca al azar. \emph{¿Cuántas reales marca?} Una de cada
+siete con umbral 0{,}5, pero se puede elegir: con una de cada veinte sigue detectando dos de cada tres
+caras de StyleGAN. Ese umbral, sin embargo, no se sostiene con fotos recomprimidas.
+
+Para el diario, lo importante es cómo leer el resultado. Una foto marcada merece que un editor la
+revise. Una foto \emph{no} marcada no prueba nada, porque las de generadores actuales o muy
+comprimidas pasan casi siempre como reales. Hoy lo usaríamos solo como alerta, y para que sirva en
+la práctica habría que reentrenarlo con fotos degradadas como las de WhatsApp y con imágenes de
+generadores actuales, calibrando el umbral con fotos que llegaron por el mismo camino.
 
 \section*{Uso de IA}
-\pendiente{qué herramientas usamos, para qué partes y cómo verificamos lo generado}
+
+Usamos asistentes de IA para programar y para redactar. En particular, los usamos para entender y explicar el código del repositorio, escribir y depurar scripts de
+evaluación y de figuras, y revisar la redacción de algunos párrafos, como el de la introducción.
+Las decisiones de diseño de los experimentos y la interpretación de los resultados son nuestras.
+
+Para verificar lo generado nos apoyamos en tres cosas. Primero, ningún número del informe se
+escribe a mano en las tablas: todas salen de los scripts de \texttt{experimentos/} a partir de los
+resultados guardados, y cualquiera puede regenerarlas siguiendo el README. Segundo, la réplica en
+StarGAN funciona como control de la implementación: si el código tuviera un error grave no habríamos
+llegado a 2{,}5 puntos del paper. Tercero, una prueba de punta a punta con datos sintéticos
+(\texttt{tests/test\_humo.py}) comprueba que entrenamiento, evaluación y tablas corren sin errores,
+y revisamos a mano las figuras y que las cifras del texto coincidan con las tablas.
 
 % ---------------------------------------------------------------------------
 \begin{thebibliography}{9}
