@@ -77,6 +77,8 @@ def test_flujo_completo():
     # Generadores actuales: cada subcarpeta de test/ hace de "generador".
     run("experimentos/05_generadores_actuales.py", "--modelo", cnn, "--datos", data,
         "--generadas", str(DATOS_SINT / "test"), "--workers", "2")
+    run("experimentos/08_frecuencias.py", "--datos", data, "--figuras", str(OUT / "figs"),
+        "--salida", str(OUT / "frecuencias"))
     # Las corridas del sintético no son las del informe: las tablas salen con \falta, pero se generan.
     run("experimentos/tablas_informe.py", "--resultados", str(OUT), "--salida", str(OUT / "tablas"))
 
@@ -87,6 +89,7 @@ def test_flujo_completo():
     assert (OUT / "cnn" / "umbral.json").exists()
     assert (OUT / "cnn" / "generadores_actuales.json").exists()
     assert (OUT / "whatsapp.png").exists() and (OUT / "umbral.png").exists()
+    assert (OUT / "frecuencias" / "metricas.json").exists() and (OUT / "figs" / "frecuencias_ejemplos.png").exists()
     for tabla in ("stargan", "general", "whatsapp", "umbral", "actuales"):
         assert (OUT / "tablas" / f"{tabla}.tex").exists()
 

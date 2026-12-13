@@ -128,7 +128,11 @@ python experimentos/05_generadores_actuales.py
 # 6. Saliencia de la CNN de 140k. Figuras fig:sal_matriz, fig:sal_diferencia y fig:sal_caras.
 python experimentos/06_saliencia.py
 
-# 7. Compilar (dos veces, para las referencias cruzadas).
+# 7. Huella del upsampling en el espectro (StarGAN en JPEG, necesita el paso 1): diferencia de
+#    espectros, SVM con 9 frecuencias y ejemplos amplificados. Figura fig:frecuencias.
+python experimentos/08_frecuencias.py
+
+# 8. Compilar (dos veces, para las referencias cruzadas).
 cd informe && pdflatex informe.tex && pdflatex informe.tex
 ```
 

@@ -107,6 +107,35 @@ Buena parte de lo que separaba las clases era el formato. El paper no dice cómo
 y sus propios números apuntan en la misma dirección: en CycleGAN sus dos peores categorías son
 justamente las que venían en JPEG. Nuestra hipótesis es que parte de su 99\% viene de ese atajo.
 
+\subsection{La huella en el espectro}\label{sec:espectro}
+
+El generador de StarGAN agranda la imagen con dos capas que duplican su tamaño. Cada duplicación
+deja un patrón que se repite cada 2 y 4 píxeles, así que la huella debería
+estar en frecuencias fijas que se pueden escribir antes de mirar los datos: $0$, $\pm\frac14$ y
+$\frac12$ ciclos por píxel en cada eje. El espectro medio de las generadas menos el de las reales,
+calculado en entrenamiento con las dos clases en JPEG, tiene sus picos justo en esas frecuencias
+(figura~\ref{fig:frecuencias}, izquierda). Una SVM que recibe solo estas 9 frecuencias por imagen 
+llega a una AUC de 0{,}871 en held-out, incluso por encima
+de la CNN de la réplica (0{,}866), que ve la matriz de co-ocurrencia completa.
+
+Al multiplicar esas frecuencias por un factor fijo aparece el tablero de ajedrez
+(figura~\ref{fig:frecuencias}, derecha). 
+
+\begin{figure}[h]
+  \centering
+  \begin{minipage}[c]{0.25\linewidth}
+    \figuragenerada{frecuencias_espectro}{1.0}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.72\linewidth}
+    \figuragenerada{frecuencias_ejemplos}{1.0}
+  \end{minipage}
+  \caption{Izquierda: log-espectro medio de las generadas menos el de las reales (StarGAN, las dos
+  clases en JPEG, entrenamiento; rojo: más energía en las generadas). Los círculos son las
+  frecuencias que predice el \emph{upsampling}. Derecha: caras generadas held-out con las
+  frecuencias del tablero multiplicadas por 15 (zoom al recuadro amarillo).}
+  \label{fig:frecuencias}
+\end{figure}
+
 \subsection{Un dataset sin atajo: 140k Real and Fake Faces}\label{sec:140k}
 
 Para el resto del trabajo usamos \emph{140k Real and Fake Faces}: 70.000 caras reales de FFHQ y

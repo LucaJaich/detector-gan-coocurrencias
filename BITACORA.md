@@ -486,3 +486,42 @@ Referencia: SVM anterior (matriz 32x32, 3.072 features) AUC 0,770; CNN 0,938. La
 (C, 816 features) supera a la SVM anterior con un cuarto de las features, pero queda lejos de la CNN.
 La primera corrida se trabó con SVC(kernel="linear") y C alto; con LinearSVC tarda segundos. Las
 features quedan en resultados/svm_diagonal/features_*.npz.
+
+## 2026-12-13 · Experimento 8: la huella del upsampling en el espectro
+
+`experimentos/08_frecuencias.py`, con StarGAN y las dos clases en JPEG 95 (sin atajo de formato).
+Antes se probaron variantes en scripts sueltos; acá queda solo la elegida.
+
+**Frecuencias de la teoría.** El generador de StarGAN agranda con dos capas x2: patrones de período
+2 y 4 píxeles, o sea 0, ±1/4 y 1/2 ciclos por píxel en cada eje (9 frecuencias contando una de cada
+par simétrico). Se compararon con 9 frecuencias elegidas por datos (máximos locales de la diferencia
+de espectros en train): las de la teoría rinden igual o mejor. Los datos eligen 4 o 5 de las mismas
+frecuencias y el resto en manchas difusas, a veces varios puntos de la misma mancha.
+
+**Espectro sin residuo.** Primero se usó el residuo (imagen menos mediana 3x3). Sin residuo, sobre la
+luminancia menos su media con ventana de Hann, rinde mejor (AUC 0,806 → 0,871 con teoría y energía):
+la mediana resalta los bordes, que meten energía en todas las frecuencias altas. Promediar los tres
+canales en lugar de usar la luminancia da 0,851.
+
+**SVM (RBF, C=1, clases balanceadas)** sobre el log de la energía en esas 9 frecuencias, entrenada con
+las 999 reales y 3.000 generadas de train: **AUC held-out 0,871**, a la par de la CNN de la réplica
+(0,866). Con 501 reales en held-out la diferencia no es significativa.
+
+**Ejemplos amplificados.** Multiplicando las 9 frecuencias, la grilla aparece igual en reales y
+generadas: las de período 4 horizontales y verticales coinciden con los bloques de 8x8 del JPEG.
+Amplitud media del patrón en los 501 pares held-out (real / su versión de pelo rubio):
+
+| Frecuencias | Reales | Generadas | Generada > su real |
+|---|---|---|---|
+| Período 4 en ejes | 0,78 | 0,90 (x1,14) | 77% |
+| Período 4 diagonal | 0,24 | 0,45 (x1,87) | 88% |
+| Período 2 | 0,15 | 0,29 (x1,90) | 94% |
+| Mixtas | 0,10 | 0,11 (x1,06) | 61% |
+
+Para la figura se amplifican solo la diagonal de período 4 y el período 2 (el tablero), por 15.
+El patrón también aparece en las reales, más débil.
+
+**Relación con la CNN (pruebas sueltas, no en el repo).** Sumarle a una real el tablero de su versión
+generada sube P(IA), pero sumarle la componente en esas frecuencias de otra real, con la misma energía,
+la sube igual: el modelo reacciona a la energía en esas frecuencias, no al patrón de StarGAN en sí.
+Y la fracción de pares de vecinos iguales sola no explica la CNN (AUC 0,54 en 140k, 0,64 en StarGAN).
