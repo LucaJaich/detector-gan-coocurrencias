@@ -1,8 +1,9 @@
 """Arma presentacion.pptx a partir del guión (informe/guion_presentacion.md).
 
 Usa las figuras del informe (informe/figs/) y las de esta carpeta (figs/, generadas con
-figuras.py). Los diagramas son formas nativas de PowerPoint y las notas del orador salen de los
-bloques "Qué decir" del guión, así que si se edita el guión basta con volver a correr esto.
+figuras.py). Los diagramas son formas nativas de PowerPoint y las notas del orador salen del
+guión: el texto bajo cada "### Diapositiva N" va a las notas de la diapositiva N, así que si se
+edita el guión basta con volver a correr esto.
 
 Uso (necesita python-pptx):
     python informe/presentacion/crear_pptx.py
@@ -190,9 +191,9 @@ def tablero(slide, x, y, celda, filas, cols, colores, con_numeros=False, color_t
 
 # ---------------------------------------------------------------------------- notas desde el guión
 
-def leer_guion() -> dict[str, list[str]]:
-    """{'1': [párrafos], '2a': [...], '2b': [...], '3': [...], ...} con el texto de los bloques citados."""
-    bloques: dict[str, list[str]] = {}
+def leer_guion() -> dict[int, list[str]]:
+    """{número de diapositiva: [párrafos]}, a partir de los subtítulos "### Diapositiva N" del guión."""
+    bloques: dict[int, list[str]] = {}
     clave = None
     parrafo: list[str] = []
 
@@ -202,18 +203,12 @@ def leer_guion() -> dict[str, list[str]]:
         parrafo.clear()
 
     for linea in GUION.read_text().splitlines():
-        m2 = re.match(r"^## (\d+)\.", linea)
-        m3 = re.match(r"^### (\d+[a-z])\.", linea)
-        if m2 or m3:
+        if linea.startswith("#"):
             cerrar()
-            clave = (m3 or m2).group(1)
-            continue
-        if linea.startswith(">"):
-            contenido = linea.lstrip(">").strip()
-            if contenido:
-                parrafo.append(contenido)
-            else:
-                cerrar()
+            m = re.match(r"^### Diapositiva (\d+)", linea)
+            clave = int(m.group(1)) if m else None
+        elif linea.strip():
+            parrafo.append(linea.strip())
         else:
             cerrar()
     cerrar()
@@ -261,7 +256,6 @@ def s_caso(prs, g):
         caja(s, 6.85, y + 0.32, 0.7, 0.7, fill=INK, forma=MSO_SHAPE.OVAL, txt=str(k + 1), size=20, bold=True,
              color="FFFFFF", font=TITULOS, margen=0)
         texto(s, 7.8, y + 0.1, 4.7, 1.15, q, size=18, bold=True, anchor=MSO_ANCHOR.MIDDLE)
-    notas(s, g.get("1", []))
 
 
 def s_gan(prs, g):
@@ -303,7 +297,6 @@ def s_gan(prs, g):
           [[("No dibuja la imagen de una vez: ", {"bold": True}),
             ("agranda un mapa chico duplicando el tamaño en cada capa de upsampling. Ahí nace la huella.", {})]],
           size=16)
-    notas(s, g.get("2a", []))
 
 
 def s_upsampling(prs, g):
@@ -346,7 +339,6 @@ def s_upsampling(prs, g):
            "Con dos capas ×2 (StarGAN): un patrón cada 2 y otro cada 4.",
            "El entrenamiento lo disimula, pero queda una correlación entre vecinos invisible a simple vista."],
           size=14, espacio=6)
-    notas(s, g.get("2b", []))
 
 
 def s_coocurrencia(prs, g):
@@ -391,7 +383,6 @@ def s_coocurrencia(prs, g):
            [("Si el upsampling hace que los vecinos se parezcan de una forma particular, ", {}),
             ("cambia cómo se reparte la masa cerca de la diagonal.", {"bold": True})]],
           size=16, espacio=8)
-    notas(s, g.get("3", [])[:2])
 
 
 def s_paper(prs, g):
@@ -419,7 +410,6 @@ def s_paper(prs, g):
     stat(s, 0.6, 4.55, 5.85, "99,4%", "accuracy del paper en caras de StarGAN", color=AZUL)
     stat(s, 6.85, 4.55, 5.85, "74,5%",
          "su propia tabla: entrenado con imágenes originales y probado con JPEG de calidad 95", color=NARANJA)
-    notas(s, g.get("3", [])[2:])
 
 
 def s_replica(prs, g):
@@ -441,7 +431,6 @@ def s_replica(prs, g):
           size=15, espacio=8)
     texto(s, 0.6, 4.35 + h, 6.3, 0.8, "Accuracy en held-out. El paper no dice en qué formato guardó cada clase.",
           size=12, color=MUTED, italic=True)
-    notas(s, g.get("4", []))
 
 
 def s_espectro(prs, g):
@@ -457,7 +446,6 @@ def s_espectro(prs, g):
          color=NARANJA, h=1.85, size_num=40)
     stat(s, 8.6, 5.15, 4.1, "≈ 2×", "más intenso el tablero en las generadas que en su foto real",
          color=NARANJA, h=1.85, size_num=40)
-    notas(s, g.get("5", []))
 
 
 def s_140k(prs, g):
@@ -479,7 +467,6 @@ def s_140k(prs, g):
           ["Lejos del 99% del paper, pero sin trampa.",
            [("Sin atajo de formato, la CNN aporta mucho ", {"bold": True}), ("sobre un clasificador simple.", {})]],
           size=16, espacio=8)
-    notas(s, g.get("6", [])[:2])
 
 
 def s_saliencia(prs, g):
@@ -498,7 +485,6 @@ def s_saliencia(prs, g):
           [[("Bandas paralelas a la diagonal: ", {"bold": True}),
             ("decide por la diferencia j − i entre un píxel y su vecino, no por el tono.", {})]],
           size=16)
-    notas(s, g.get("6", [])[2:4])
 
 
 def s_caras(prs, g):
@@ -516,7 +502,6 @@ def s_caras(prs, g):
     imagen(s, FIGS_INF / "saliencia_caras.png", 0.6, 3.0, w=12.1)
     texto(s, 0.6, 6.55, 12.1, 0.4, "Arriba reales, abajo generadas: cada foto con el aporte de sus pares de vecinos.",
           size=12, color=MUTED, italic=True)
-    notas(s, g.get("6", [])[4:])
 
 
 def s_actuales(prs, g):
@@ -533,7 +518,6 @@ def s_actuales(prs, g):
           ["FLUX.1, SDXL y DALL-E 3 son modelos de difusión.",
            [("Aprendió la huella de StyleGAN, ", {"bold": True}), ("no una huella general de «imagen generada».", {})]],
           size=16, espacio=8)
-    notas(s, g.get("7", []))
 
 
 def s_whatsapp(prs, g):
@@ -554,7 +538,6 @@ def s_whatsapp(prs, g):
             ("Las generadas siguen recibiendo más puntaje que las reales, pero todo queda por debajo del umbral de 0,5.", {})],
            [("Con el umbral fijo, una foto generada que llega por WhatsApp probablemente pase como real.", {"color": NARANJA, "bold": True})]],
           size=16, espacio=8)
-    notas(s, g.get("8", []))
 
 
 def s_umbral(prs, g):
@@ -573,7 +556,6 @@ def s_umbral(prs, g):
             ("menos falsas alarmas → se detectan menos generadas, pero lo que se marca es más confiable.",
              {"color": "FFFFFF"})]],
           size=17, anchor=MSO_ANCHOR.MIDDLE)
-    notas(s, g.get("9", []))
 
 
 def s_conclusion(prs, g):
@@ -596,7 +578,6 @@ def s_conclusion(prs, g):
             ("reentrenar con fotos degradadas como las de WhatsApp y con generadores actuales, y calibrar el umbral con fotos que lleguen por el mismo camino.",
              {"color": "FFFFFF"})]],
           size=16, espacio=8)
-    notas(s, g.get("10", []))
 
 
 def main():
@@ -607,6 +588,13 @@ def main():
     for f in (s_caso, s_gan, s_upsampling, s_coocurrencia, s_paper, s_replica, s_espectro, s_140k,
               s_saliencia, s_caras, s_actuales, s_whatsapp, s_umbral, s_conclusion):
         f(prs, g)
+    ultima = len(prs.slides)
+    for n, slide in enumerate(prs.slides, 1):
+        notas(slide, g.get(n, []))
+        if n > 1:  # la portada va sin número
+            oscura = n == ultima
+            texto(slide, 12.0, 7.0, 0.73, 0.3, str(n), size=12, align=PP_ALIGN.RIGHT,
+                  color=CLARO_EN_OSCURO if oscura else MUTED)
     prs.core_properties.title = "¿Real o generada? Detección de imágenes de GAN con matrices de co-ocurrencia"
     prs.save(SALIDA)
     print(f"Presentación en {SALIDA}")
